@@ -1,18 +1,22 @@
 {
   "bluesky": {
-    "state": "publishing",
-    "at": "2026-12-05T19:16:35.136Z"
+    "state": "success",
+    "at": "2026-12-05T19:16:38.249Z",
+    "url": "https://bsky.app/profile/mytypeof.dev/post/3n3wzeit5442h"
   },
   "mastodon": {
-    "state": "publishing",
-    "at": "2026-12-05T19:16:35.136Z"
+    "state": "success",
+    "at": "2026-12-05T19:16:39.811Z",
+    "url": "https://mastodon.online/@mytypeofradio/117735306013514804"
   },
   "facebook": {
-    "state": "publishing",
-    "at": "2026-12-05T19:16:35.136Z"
+    "state": "success",
+    "at": "2026-12-05T19:16:42.985Z",
+    "url": "https://www.facebook.com/114707937245301_1802101745252561"
   },
   "threads": {
-    "state": "publishing",
-    "at": "2026-12-05T19:16:35.136Z"
+    "state": "success",
+    "at": "2026-12-05T19:16:51.756Z",
+    "url": "https://www.threads.com/@mytypeofradio/post/DglAob6CdNz"
   }
 }
