@@ -1,0 +1,18 @@
+{
+  "bluesky": {
+    "state": "publishing",
+    "at": "2026-12-05T19:16:35.136Z"
+  },
+  "mastodon": {
+    "state": "publishing",
+    "at": "2026-12-05T19:16:35.136Z"
+  },
+  "facebook": {
+    "state": "publishing",
+    "at": "2026-12-05T19:16:35.136Z"
+  },
+  "threads": {
+    "state": "publishing",
+    "at": "2026-12-05T19:16:35.136Z"
+  }
+}
