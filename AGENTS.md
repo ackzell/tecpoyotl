@@ -35,6 +35,8 @@ override in `pnpm-workspace.yaml` and keeps its own CLI (`nuxt dev`/`build`).
 | `pnpm lint`               | `vp lint` — Oxlint only                                                                                      |
 | `pnpm typecheck`          | `vue-tsc -b --noEmit` only                                                                                   |
 | `pnpm dev` / `pnpm build` | Nuxt dev server / production build                                                                           |
+| `pnpm publisher:dry`      | Publisher dry run: prints what is due, calls no API, writes nothing. Reads `.env` if present                 |
+| `pnpm publisher`          | Real publisher run: publishes due posts and commits + pushes `status/`. Normally only CI runs this           |
 
 Always run `pnpm check` and `pnpm test` after making changes (`pnpm build` too
 if Nuxt code changed). Run `pnpm fmt` before committing.
@@ -50,10 +52,19 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
 
 ## Layout
 
+- `publisher/index.ts` — CLI entry. `publish.ts` — the run: claim (write
+  `publishing`, commit, push), call adapters, commit results; I/O is injected
+  so it's tested with fake adapters. `due.ts` — due-post selection, retries
+  (`MAX_ATTEMPTS`), stuck `publishing` entries. `status.ts`, `config.ts`
+  (`tecpoyotl.config.json`, strict: non-secret IDs only), `repo.ts` (file I/O,
+  media URLs), `git.ts` (commit, `pull --rebase`, push with retries),
+  `summary.ts` (run summary markdown).
 - `publisher/adapters/` — one adapter per channel implementing
-  `PlatformAdapter` (`types.ts`), registered in `registry.ts`. Bluesky works
-  (raw XRPC for now; to be rewritten on `@atproto/api`). Facebook and Threads
-  are stubs that throw `Not implemented`.
+  `PlatformAdapter` (`types.ts`), registered in `registry.ts`. Adapters get
+  the final text, an optional card link and media URLs; they read credentials
+  from env (`requireEnv`) and throw on failure. Bluesky works for text (raw
+  XRPC for now; to be rewritten on `@atproto/api`). Facebook and Threads are
+  stubs that throw `Not implemented`.
 - `publisher/rollup.ts` — computes a post's overall state from its per-channel
   states.
 - `publisher/tsconfig.json` — Node-only TS project, referenced from the root.
@@ -62,10 +73,13 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
   the channel list and per-channel limits. `validate.ts`: each channel's
   final text (link handling), length counting and the checks beyond the schema.
 - Coming in step 1 (see the plan): `posts/`, `status/`, `media/`,
-  `publisher/index.ts`, `.github/workflows/`.
+  `.github/workflows/`.
 
-To add a channel: implement `PlatformAdapter` in a new file under
-`publisher/adapters/`, add it to the `Platform` type and to `registry.ts`.
+To add a channel adapter: implement `PlatformAdapter` in a new file under
+`publisher/adapters/` and add it to `registry.ts`. The channel itself must
+already be in `CHANNELS` (`shared/channels.ts`). If it reads a new secret,
+add the env var name to `SECRET_ENV_NAMES` in `publish.ts` (scrubbed from
+stored errors) and to `.env.example`.
 
 ### Status model
 

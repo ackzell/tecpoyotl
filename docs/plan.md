@@ -223,7 +223,7 @@ Instagram. The repo is public, so this file must never hold a token.
 
 **Renewing the Threads token by hand:** long-lived Threads tokens last about
 60 days (check this before building). When you renew the token, also set
-`threadsTokenExpires` in the config file. The publisher warns in the run
+`threads.tokenExpires` in `tecpoyotl.config.json`. The publisher warns in the run
 summary when expiry is 7 days away or less, and the validate workflow fails
 once the date has passed. That way an expired token shows up as a red check,
 not as silently missed posts.
@@ -317,9 +317,11 @@ Step 1:
 - [x] `shared/` post schema (Zod) and per-channel limits, with tests.
       Image limits for Instagram, Threads, Facebook and LinkedIn are
       placeholders (10, 10, 10, 9) until confirmed when building adapters.
-- [ ] **Next:** Publisher: read `posts/` and `status/`, find due posts, claim, publish,
-      write status, `--dry-run`
-- [ ] Adapters: Bluesky on `@atproto/api` (link card, images), Mastodon,
+- [x] Publisher: read `posts/` and `status/`, find due posts, claim, publish,
+      write status, `--dry-run` (`pnpm publisher`, `pnpm publisher:dry`).
+      Channels without an adapter fail without retries. Config lives in
+      `tecpoyotl.config.json`.
+- [ ] **Next:** Adapters: Bluesky on `@atproto/api` (link card, images), Mastodon,
       Facebook Page, Threads
 - [ ] Workflows: `publish.yml` (cron) and `validate.yml` (on push)
 - [ ] Docs: README and `AGENTS.md` rewritten for the finished step 1

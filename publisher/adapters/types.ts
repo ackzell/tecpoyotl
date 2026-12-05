@@ -1,32 +1,39 @@
-/**
- * Channels with a direct adapter. Mastodon is added in step 1; the LinkedIn
- * page, X and Instagram go through the Buffer adapter (step 2).
- */
-export type Platform = 'bluesky' | 'facebook' | 'threads'
+import type { Channel } from '../../shared/channels'
+import type { Config } from '../config'
 
-/**
- * A channel's connection as passed to its adapter. Credentials come from
- * environment variables (GitHub Secrets in CI) and must never be logged.
- */
-export interface PlatformConnection {
-  id: string
-  platform: Platform
-  displayName: string
-  credentials: Record<string, unknown>
+/** A post as one channel publishes it, after link and media handling. */
+export interface PostToPublish {
+  /** Final text, link included where the channel puts it in the text. */
+  text: string
+  /** Set only when the channel should attach `link` as a preview card. */
+  cardLink?: string
+  /** Images as public URLs. */
+  media: { url: string; alt: string }[]
 }
 
-export interface PostToPublish {
-  body: string
-  linkUrl?: string
+/**
+ * What adapters get besides the post. Credentials come from `env` (GitHub
+ * Secrets in CI, `.env` locally) and must never be logged or put in errors.
+ */
+export interface PublishContext {
+  config: Config
+  env: NodeJS.ProcessEnv
 }
 
 export interface PublishResult {
-  success: boolean
-  platformPostUrl?: string
-  errorMessage?: string
+  /** Link to the published post, if the platform gives one. */
+  url?: string
 }
 
+/** One channel. `publish` throws on failure; the error message is stored in status. */
 export interface PlatformAdapter {
-  platform: Platform
-  publish(connection: PlatformConnection, post: PostToPublish): Promise<PublishResult>
+  channel: Channel
+  publish(post: PostToPublish, context: PublishContext): Promise<PublishResult>
+}
+
+/** Read a required env var, failing with its name (never its value). */
+export function requireEnv(env: NodeJS.ProcessEnv, name: string): string {
+  const value = env[name]
+  if (!value) throw new Error(`${name} is not set`)
+  return value
 }

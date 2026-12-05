@@ -1,4 +1,4 @@
-import type { PlatformAdapter, PlatformConnection, PublishResult } from './types'
+import { requireEnv, type PlatformAdapter } from './types'
 
 /** Handle + app password. The account DID comes from the session. */
 interface BlueskyCredentials {
@@ -21,8 +21,10 @@ interface LinkFacet {
   features: Array<{ $type: string; uri: string }>
 }
 
-async function createSession(credentials: BlueskyCredentials): Promise<BlueskySession> {
-  const pds = process.env.BLUESKY_PDS ?? 'https://bsky.social'
+async function createSession(
+  pds: string,
+  credentials: BlueskyCredentials,
+): Promise<BlueskySession> {
   const res = await fetch(`${pds}/xrpc/com.atproto.server.createSession`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -33,21 +35,16 @@ async function createSession(credentials: BlueskyCredentials): Promise<BlueskySe
   })
   const data = (await res.json().catch(() => ({}))) as BlueskyResponse
   if (!res.ok) {
-    const message = data?.message ?? JSON.stringify(data)
-    throw new Error(`Bluesky createSession failed: ${message}`)
+    throw new Error(`Bluesky createSession failed: ${data?.message ?? res.status}`)
   }
   return { accessJwt: String(data.accessJwt), did: String(data.did) }
 }
 
 /**
- * Build a link facet for `linkUrl` within `text`. Facet offsets are UTF-8
- * byte offsets, not character offsets.
+ * Build a link facet for `linkUrl`, found at `linkStart` in `text`. Facet
+ * offsets are UTF-8 byte offsets, not character offsets.
  */
-function buildLinkFacet(text: string, linkUrl: string): LinkFacet | undefined {
-  const linkStart = text.indexOf(linkUrl)
-  if (linkStart === -1) {
-    return undefined
-  }
+function buildLinkFacet(text: string, linkUrl: string, linkStart: number): LinkFacet {
   const byteStart = Buffer.byteLength(text.slice(0, linkStart), 'utf8')
   return {
     index: { byteStart, byteEnd: byteStart + Buffer.byteLength(linkUrl, 'utf8') },
@@ -55,65 +52,52 @@ function buildLinkFacet(text: string, linkUrl: string): LinkFacet | undefined {
   }
 }
 
+/**
+ * Interim port to the new adapter interface; the rewrite on `@atproto/api`
+ * (link cards, images) is next in step 1.
+ */
 export const blueskyAdapter: PlatformAdapter = {
-  platform: 'bluesky',
+  channel: 'bluesky',
 
-  async publish(
-    connection: PlatformConnection,
-    post: { body: string; linkUrl?: string },
-  ): Promise<PublishResult> {
-    try {
-      const credentials = connection.credentials as unknown as BlueskyCredentials
-      const session = await createSession(credentials)
-
-      const text =
-        post.linkUrl && !post.body.includes(post.linkUrl)
-          ? `${post.body}\n\n${post.linkUrl}`
-          : post.body
-
-      const record: Record<string, unknown> = {
-        $type: POST_RECORD_TYPE,
-        text,
-        createdAt: new Date().toISOString(),
-      }
-
-      if (post.linkUrl) {
-        const facet = buildLinkFacet(text, post.linkUrl)
-        if (facet) {
-          record.facets = [facet]
-        }
-      }
-
-      const pds = process.env.BLUESKY_PDS ?? 'https://bsky.social'
-      const res = await fetch(`${pds}/xrpc/com.atproto.repo.createRecord`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.accessJwt}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          repo: session.did,
-          collection: POST_RECORD_TYPE,
-          record,
-        }),
-      })
-      const data = (await res.json().catch(() => ({}))) as BlueskyResponse
-      if (!res.ok) {
-        const message = data?.message ?? JSON.stringify(data)
-        throw new Error(`Bluesky createRecord failed: ${message}`)
-      }
-
-      const uri = typeof data.uri === 'string' ? data.uri : ''
-      const rkey = uri.split('/').pop() ?? ''
-      return {
-        success: true,
-        platformPostUrl: `https://bsky.app/profile/${session.did}/post/${rkey}`,
-      }
-    } catch (error) {
-      return {
-        success: false,
-        errorMessage: error instanceof Error ? error.message : String(error),
-      }
+  async publish(post, { env }) {
+    if (post.media.length > 0) {
+      throw new Error('Bluesky adapter does not support images yet')
     }
+    const pds = env.BLUESKY_PDS || 'https://bsky.social'
+    const session = await createSession(pds, {
+      identifier: requireEnv(env, 'BLUESKY_HANDLE'),
+      appPassword: requireEnv(env, 'BLUESKY_APP_PASSWORD'),
+    })
+
+    // No card support yet: fall back to the URL in the text, as the plan
+    // does when a card fetch fails.
+    const text = post.cardLink ? `${post.text}\n\n${post.cardLink}` : post.text
+    const facets = [...text.matchAll(/https?:\/\/\S+/g)].map((m) =>
+      buildLinkFacet(text, m[0], m.index),
+    )
+
+    const record: Record<string, unknown> = {
+      $type: POST_RECORD_TYPE,
+      text,
+      createdAt: new Date().toISOString(),
+    }
+    if (facets.length) record.facets = facets
+
+    const res = await fetch(`${pds}/xrpc/com.atproto.repo.createRecord`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.accessJwt}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ repo: session.did, collection: POST_RECORD_TYPE, record }),
+    })
+    const data = (await res.json().catch(() => ({}))) as BlueskyResponse
+    if (!res.ok) {
+      throw new Error(`Bluesky createRecord failed: ${data?.message ?? res.status}`)
+    }
+
+    const uri = typeof data.uri === 'string' ? data.uri : ''
+    const rkey = uri.split('/').pop() ?? ''
+    return { url: `https://bsky.app/profile/${session.did}/post/${rkey}` }
   },
 }

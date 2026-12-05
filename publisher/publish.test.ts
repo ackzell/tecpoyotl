@@ -1,0 +1,199 @@
+import { describe, expect, it } from 'vite-plus/test'
+
+import type { Channel } from '../shared/channels'
+import type { Post } from '../shared/post'
+import type { PlatformAdapter, PostToPublish } from './adapters/types'
+import { run, safeError, type RunOptions } from './publish'
+import type { StatusFile } from './status'
+
+const now = new Date('2026-12-12T16:00:00Z')
+const link = 'https://example-podcast.fm/42'
+
+function post(overrides: Partial<Post> = {}): Post {
+  return {
+    id: 'ep42',
+    publishAt: '2026-12-12T09:00:00-06:00',
+    channels: ['bluesky', 'mastodon'],
+    media: [],
+    text: {},
+    body: '¡Nuevo episodio!',
+    ...overrides,
+  }
+}
+
+/** Records every store and adapter call, in order. */
+function harness(overrides: Partial<RunOptions> = {}, fail: Channel[] = []) {
+  const events: string[] = []
+  const written = new Map<string, StatusFile>()
+  const received: Partial<Record<Channel, PostToPublish>> = {}
+
+  const adapter = (channel: Channel): PlatformAdapter => ({
+    channel,
+    async publish(p) {
+      events.push(`publish ${channel}`)
+      received[channel] = p
+      if (fail.includes(channel)) throw new Error(`boom with secret-token-value`)
+      return { url: `https://${channel}.example/1` }
+    },
+  })
+
+  const options: RunOptions = {
+    posts: [post()],
+    statuses: new Map(),
+    adapters: { bluesky: adapter('bluesky'), mastodon: adapter('mastodon') },
+    context: { config: { branch: 'main' }, env: { MASTODON_TOKEN: 'secret-token-value' } },
+    resolveMediaUrl: (src) => `https://raw.example/${src}`,
+    now: () => now,
+    store: {
+      writeStatus: (id, status) => {
+        events.push(`write ${id}`)
+        written.set(id, structuredClone(status))
+      },
+      commit: async (ids, message) => {
+        events.push(`commit ${message}`)
+      },
+    },
+    ...overrides,
+  }
+  return { options, events, written, received }
+}
+
+describe('run', () => {
+  it('claims and commits before calling any adapter, then commits results', async () => {
+    const h = harness()
+    const claims: StatusFile[] = []
+    h.options.store.writeStatus = (id, status) => {
+      h.events.push(`write ${id}`)
+      claims.push(structuredClone(status))
+      h.written.set(id, structuredClone(status))
+    }
+    const report = await run(h.options)
+
+    expect(h.events).toEqual([
+      'write ep42',
+      'commit status: claim ep42',
+      'publish bluesky',
+      'publish mastodon',
+      'write ep42',
+      'commit status: ep42 (bluesky ok, mastodon ok)',
+    ])
+    expect(claims[0]).toEqual({
+      bluesky: { state: 'publishing', at: now.toISOString() },
+      mastodon: { state: 'publishing', at: now.toISOString() },
+    })
+    expect(h.written.get('ep42')).toEqual({
+      bluesky: { state: 'success', at: now.toISOString(), url: 'https://bluesky.example/1' },
+      mastodon: { state: 'success', at: now.toISOString(), url: 'https://mastodon.example/1' },
+    })
+    expect(report.outcomes.every((o) => o.ok)).toBe(true)
+  })
+
+  it('does not publish if the claim cannot be pushed', async () => {
+    const h = harness()
+    h.options.store.commit = async () => {
+      throw new Error('push rejected')
+    }
+    await expect(run(h.options)).rejects.toThrow('push rejected')
+    expect(h.events.some((e) => e.startsWith('publish'))).toBe(false)
+  })
+
+  it('passes each channel its own text, card link and media URLs', async () => {
+    const h = harness({ posts: [post({ link })] })
+    await run(h.options)
+    expect(h.received.bluesky).toEqual({ text: '¡Nuevo episodio!', cardLink: link, media: [] })
+    expect(h.received.mastodon).toEqual({
+      text: `¡Nuevo episodio!\n\n${link}`,
+      cardLink: undefined,
+      media: [],
+    })
+
+    const withImage = harness({
+      posts: [post({ link, media: [{ src: 'media/ep42/a.jpg', alt: 'Invitada' }] })],
+    })
+    await run(withImage.options)
+    expect(withImage.received.bluesky).toEqual({
+      text: `¡Nuevo episodio!\n\n${link}`,
+      cardLink: undefined,
+      media: [{ url: 'https://raw.example/media/ep42/a.jpg', alt: 'Invitada' }],
+    })
+  })
+
+  it('records failures with a scrubbed error and counts attempts', async () => {
+    const statuses = new Map<string, StatusFile>([
+      ['ep42', { mastodon: { state: 'failed', at: 'earlier', error: 'x', attempts: 1 } }],
+    ])
+    const h = harness({ statuses }, ['mastodon'])
+    const report = await run(h.options)
+
+    expect(h.written.get('ep42')?.mastodon).toEqual({
+      state: 'failed',
+      at: now.toISOString(),
+      error: 'boom with ***',
+      attempts: 2,
+    })
+    expect(h.written.get('ep42')?.bluesky?.state).toBe('success')
+    expect(h.events.at(-1)).toBe('commit status: ep42 (bluesky ok, mastodon failed)')
+    expect(report.outcomes.filter((o) => !o.ok)).toHaveLength(1)
+  })
+
+  it('fails a channel with no adapter without retries', async () => {
+    const h = harness({ posts: [post({ channels: ['x'] })] })
+    await run(h.options)
+    expect(h.written.get('ep42')?.x).toEqual({
+      state: 'failed',
+      at: now.toISOString(),
+      error: 'No adapter for x yet',
+      attempts: 3,
+    })
+  })
+
+  it('keeps entries for channels not published in this run', async () => {
+    const done = { state: 'success' as const, at: 'earlier', url: 'u' }
+    const h = harness({ statuses: new Map([['ep42', { bluesky: done }]]) })
+    await run(h.options)
+    expect(h.events).not.toContain('publish bluesky')
+    expect(h.written.get('ep42')?.bluesky).toEqual(done)
+  })
+
+  it('reports a results commit failure and carries on', async () => {
+    const h = harness({ posts: [post(), post({ id: 'ep43' })] })
+    h.options.store.commit = async (_ids, message) => {
+      h.events.push(`commit ${message}`)
+      if (message.startsWith('status: ep42')) throw new Error('push rejected')
+    }
+    const report = await run(h.options)
+    expect(report.commitErrors).toEqual([{ postId: 'ep42', error: 'push rejected' }])
+    expect(h.events.at(-1)).toBe('commit status: ep43 (bluesky ok, mastodon ok)')
+  })
+
+  it('in a dry run, plans posts and writes or publishes nothing', async () => {
+    const h = harness({ dryRun: true, posts: [post({ link })] })
+    const report = await run(h.options)
+    expect(h.events).toEqual([])
+    expect(report.planned.map((p) => p.channel)).toEqual(['bluesky', 'mastodon'])
+    expect(report.planned[1]?.post?.text).toBe(`¡Nuevo episodio!\n\n${link}`)
+  })
+
+  it('in a dry run, flags channels without an adapter', async () => {
+    const h = harness({ dryRun: true, posts: [post({ channels: ['x'] })] })
+    const report = await run(h.options)
+    expect(report.planned).toEqual([
+      { postId: 'ep42', channel: 'x', error: 'No adapter for x yet' },
+    ])
+  })
+
+  it('does nothing when nothing is due', async () => {
+    const h = harness({ posts: [post({ draft: true })] })
+    await run(h.options)
+    expect(h.events).toEqual([])
+  })
+})
+
+describe('safeError', () => {
+  it('scrubs secret env values and truncates', () => {
+    expect(safeError(new Error('bad token abcd1234'), { THREADS_TOKEN: 'abcd1234' })).toBe(
+      'bad token ***',
+    )
+    expect(safeError('a'.repeat(600), {})).toHaveLength(501)
+  })
+})

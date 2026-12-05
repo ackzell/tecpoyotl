@@ -12,7 +12,9 @@
     "test": "vp test",
     "lint": "vp lint",
     "fmt": "vp fmt",
-    "check": "vp check && vue-tsc -b --noEmit"
+    "check": "vp check && vue-tsc -b --noEmit",
+    "publisher": "tsx publisher/index.ts",
+    "publisher:dry": "tsx publisher/index.ts --dry-run"
   },
   "dependencies": {
     "nuxt": "^4.5.1",
@@ -23,6 +25,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
     "vite-plus": "^1.9.0",
