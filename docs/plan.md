@@ -301,6 +301,37 @@ the `LINKEDIN_*` variables all go away.
    - Styled with UnoCSS through its Nuxt module (`@unocss/nuxt`).
    - Hosted free on Vercel or Netlify.
 
+## Progress
+
+Work happens on the `step-1-cleanup` branch (no GitHub remote yet).
+
+Step 1:
+
+- [x] Plan committed
+- [x] Clean-up: Postgres stack, API routes, crypto, LinkedIn and X stub
+      removed; adapters moved to `publisher/adapters/`; roll-up ported to
+      `publisher/rollup.ts`
+- [x] Typecheck fixed (it checked nothing before; now `vue-tsc -b`)
+- [x] Vite+ set up: `pnpm check`, `pnpm test`, `pnpm fmt`; Nuxt runs on the
+      Vite+ core
+- [ ] **Next:** `shared/` post schema (Zod) and per-channel limits, with tests
+- [ ] Publisher: read `posts/` and `status/`, find due posts, claim, publish,
+      write status, `--dry-run`
+- [ ] Adapters: Bluesky on `@atproto/api` (link card, images), Mastodon,
+      Facebook Page, Threads
+- [ ] Workflows: `publish.yml` (cron) and `validate.yml` (on push)
+- [ ] Docs: README and `AGENTS.md` rewritten for the finished step 1
+
+Waiting on the user:
+
+- [ ] Push the repo to a public GitHub repo
+- [ ] Credentials: Mastodon token, Meta app with Facebook Page and Threads
+      tokens
+- [ ] Delete the local `docs/tecpoyotl-collection/` (Bruno; holds a password
+      field)
+- [ ] Rotate or revoke the old `.env` secrets (LinkedIn app secret, Postgres
+      password, `ENCRYPTION_KEY`)
+
 ## Risks and open questions
 
 1. **Buffer is unverified.** Everything about Buffer comes from the Dec 5
