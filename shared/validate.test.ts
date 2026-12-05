@@ -70,6 +70,12 @@ describe('textLength', () => {
     expect(textLength(text, { urlLength: 23 })).toBe('Hi  and '.length + 46)
     expect(textLength(text, {})).toBe(text.length)
   })
+
+  it('counts emoji as UTF-8 bytes where emojiAsBytes is set (Threads)', () => {
+    expect(textLength('Hola 🎙️', { emojiAsBytes: true })).toBe(5 + 7)
+    expect(textLength('¡Año! 🇲🇽', { emojiAsBytes: true })).toBe(6 + 8)
+    expect(textLength('Hola 🎙️', {})).toBe(6)
+  })
 })
 
 describe('validatePost', () => {
@@ -102,6 +108,21 @@ describe('validatePost', () => {
     const media = Array.from({ length: 5 }, () => image)
     expect(validatePost(post({ channels: ['bluesky', 'threads'], media }))).toEqual([
       'bluesky: 5 images, the limit is 4',
+    ])
+  })
+
+  it('checks the number of links on Threads', () => {
+    const body = Array.from({ length: 6 }, (_, i) => `https://a.co/${i}`).join(' ')
+    expect(validatePost(post({ channels: ['threads', 'mastodon'], body }))).toEqual([
+      'threads: 6 links, the limit is 5',
+    ])
+    expect(validatePost(post({ channels: ['threads'], body: `${link} ${link}` }))).toEqual([])
+  })
+
+  it('counts emoji as bytes against the Threads limit', () => {
+    const body = '🎙'.repeat(126)
+    expect(validatePost(post({ channels: ['threads', 'mastodon'], body }))).toEqual([
+      'threads: text is 504 characters, the limit is 500',
     ])
   })
 

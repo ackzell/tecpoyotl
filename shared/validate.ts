@@ -25,9 +25,14 @@ export function channelText(post: Post, channel: Channel): string {
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const URL_PATTERN = /https?:\/\/\S+/g
 
-function graphemes(text: string): number {
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u
+const utf8 = new TextEncoder()
+
+function graphemes(text: string, emojiAsBytes = false): number {
   let n = 0
-  for (const _ of segmenter.segment(text)) n++
+  for (const { segment } of segmenter.segment(text)) {
+    n += emojiAsBytes && EMOJI.test(segment) ? utf8.encode(segment).length : 1
+  }
   return n
 }
 
@@ -36,13 +41,22 @@ function graphemes(text: string): number {
  * as `urlLength` where the channel shortens links. Right for Spanish and
  * English (accented letters, ñ, ¿ and ¡ count as one, even when decomposed).
  * X weighs some scripts (e.g. CJK) double; we don't post in those, so that
- * is not modelled.
+ * is not modelled. With `emojiAsBytes`, each emoji counts as its UTF-8
+ * byte length, as Threads counts it.
  */
-export function textLength(text: string, limits: Pick<ChannelLimits, 'urlLength'>): number {
-  if (limits.urlLength === undefined) return graphemes(text)
+export function textLength(
+  text: string,
+  limits: Pick<ChannelLimits, 'urlLength' | 'emojiAsBytes'>,
+): number {
+  if (limits.urlLength === undefined) return graphemes(text, limits.emojiAsBytes)
   const urls = text.match(URL_PATTERN) ?? []
   const rest = text.replace(URL_PATTERN, '')
-  return graphemes(rest) + urls.length * limits.urlLength
+  return graphemes(rest, limits.emojiAsBytes) + urls.length * limits.urlLength
+}
+
+/** Distinct URLs in a text. */
+export function countLinks(text: string): number {
+  return new Set(text.match(URL_PATTERN)).size
 }
 
 export interface ValidateOptions {
@@ -69,6 +83,12 @@ export function validatePost(post: Post, options: ValidateOptions = {}): string[
       const length = textLength(text, limits)
       if (length > limits.maxLength) {
         errors.push(`${channel}: text is ${length} characters, the limit is ${limits.maxLength}`)
+      }
+    }
+    if (limits.maxLinks !== undefined) {
+      const links = countLinks(text)
+      if (links > limits.maxLinks) {
+        errors.push(`${channel}: ${links} links, the limit is ${limits.maxLinks}`)
       }
     }
     if (limits.requiresMedia && post.media.length === 0) {

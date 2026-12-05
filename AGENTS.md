@@ -62,9 +62,9 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
 - `publisher/adapters/` — one adapter per channel implementing
   `PlatformAdapter` (`types.ts`), registered in `registry.ts`. Adapters get
   the final text, an optional card link and media URLs; they read credentials
-  from env (`requireEnv`) and throw on failure. Bluesky (`@atproto/api`) and
-  Mastodon (plain `fetch`) are done; Facebook and Threads are stubs that
-  throw `Not implemented`. `media.ts` downloads images and fits them under a
+  from env (`requireEnv`) and throw on failure. Bluesky (`@atproto/api`), Mastodon
+  (plain `fetch`), Facebook and Threads (both through `meta.ts`, a small Graph
+  API client) are done. `media.ts` downloads images and fits them under a
   byte limit with `sharp`; `opengraph.ts` reads a page's preview for link
   cards. Adapters use `context.fetch` so tests can pass `fakeFetch`
   (`fake-fetch.ts`) and never reach a real API.

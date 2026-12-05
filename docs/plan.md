@@ -144,6 +144,8 @@ Notes:
 - **To check in step 1:** that Meta (Facebook, Threads) accepts
   `raw.githubusercontent.com` URLs. If not, the fallback is the same outside
   storage video will use.
+- Meta fetches images itself, so they can't be shrunk on the way: keep them
+  under 4 MB for Facebook, and use JPEG or PNG under 8 MB for Threads.
 
 What people do by editing files (this closes gaps in the current API):
 
@@ -326,9 +328,18 @@ Step 1:
       with `sharp`, alt text and aspect ratio
 - [x] Mastodon adapter: image upload with alt text (waits while processing),
       `Idempotency-Key` from the post ID so a retry doesn't post twice
-- [ ] **Next:** Adapters: Facebook Page, Threads (check image limits and that
-      Meta accepts `raw.githubusercontent.com` URLs)
-- [ ] Workflows: `publish.yml` (cron) and `validate.yml` (on push)
+- [x] Facebook Page adapter (Graph API v27.0): feed post with `link` card,
+      one photo with caption, or several unpublished photos attached to one
+      feed post; alt text via `alt_text_custom`
+- [x] Threads adapter: TEXT, IMAGE or CAROUSEL container, waits until
+      `FINISHED`, publishes, reads the permalink; alt text via `alt_text`.
+      Limits from Meta's docs: carousel up to 20, at most 5 links, emoji
+      count as UTF-8 bytes toward 500 (all checked in `shared/`)
+- [ ] Check against real accounts with credentials: that Meta accepts
+      `raw.githubusercontent.com` image URLs. Meta fetches images itself, so
+      they must already fit its limits (Facebook 4 MB; Threads 8 MB, JPEG or
+      PNG only); the publisher can't shrink them as it does for Bluesky
+- [ ] **Next:** Workflows: `publish.yml` (cron) and `validate.yml` (on push)
 - [ ] Docs: README and `AGENTS.md` rewritten for the finished step 1
 
 Waiting on the user:
