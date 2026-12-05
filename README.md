@@ -9,8 +9,7 @@ GitHub Actions cron publishes them when they're due.
 | LinkedIn page, X, Instagram               | Buffer's API (free plan) |
 
 **Status:** steps 1 and 2 of [`docs/plan.md`](docs/plan.md) are built: all
-seven channels publish text and images from `posts/` (the Buffer channels
-still need their first real post). Video and a web UI come next. The plan has
+seven channels publish text and images from `posts/`. Video and a web UI come next. The plan has
 the full design.
 
 ## Scheduling a post

@@ -183,7 +183,7 @@ without posting.
 | Question                  | Answer                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | API                       | GraphQL at `https://api.buffer.com`, `Authorization: Bearer <key>`. Free plan: 1 key. Our org has three channels: Instagram (business), LinkedIn (page) and X; their IDs are in `tecpoyotl.config.json`.                                                                                                                                                                                                                         |
-| Publish immediately?      | Yes: `createPost` with `mode: shareNow` (`ShareMode` is `addToQueue`, `customScheduled`, `shareNext`, `shareNow`). There is also `publishPostNow(id)` for an existing post. Not yet seen on a real post whether `shareNow` needs a free queue slot.                                                                                                                                                                              |
+| Publish immediately?      | Yes: `createPost` with `mode: shareNow` (`ShareMode` is `addToQueue`, `customScheduled`, `shareNext`, `shareNow`). There is also `publishPostNow(id)` for an existing post. A real post (Dec 5) went out at once on all three channels.                                                                                                                                                                                          |
 | Queue limits              | No weekly limit on our channels (`weeklyPostingLimit` is null). `dailyPostingLimits`: 50 a day on Instagram and LinkedIn, 100 on X. The "10 scheduled posts" figure isn't in the docs.                                                                                                                                                                                                                                           |
 | What `createPost` returns | A union: `PostActionSuccess { post }`, or an error type with `message` (`InvalidInputError`, `LimitReachedError`, `NotFoundError`, `UnauthorizedError`, `UnexpectedError`). Read the post back with `post(input: { id })`: `status` is `draft`, `needs_approval`, `scheduled`, `sending`, `sent` or `error`; `error { message }` says why; `externalLink` is the post's URL on the network (filled on our past Instagram posts). |
 | Link cards                | LinkedIn: `metadata.linkedin.linkAttachment { url }`. Buffer fills in the title, description and thumbnail itself. Not allowed together with images. X has no link attachment field, so the URL stays in the text (X builds its own card from it).                                                                                                                                                                               |
@@ -380,10 +380,11 @@ Step 2:
       `FinalError` and the run records 3 attempts
 - [x] Channel IDs in `tecpoyotl.config.json`; `BUFFER_API_KEY` in
       `publish.yml`
-- [ ] Add `BUFFER_API_KEY` as a GitHub Secret
-- [ ] Real post on LinkedIn, X and Instagram through the adapter. Still to
-      see: whether `shareNow` sends at once, how long `sending` lasts, and
-      whether `externalLink` is filled for LinkedIn and X
+- [x] `BUFFER_API_KEY` added as a GitHub Secret
+- [x] Image post checked end to end through GitHub Actions on LinkedIn, X
+      and Instagram (Dec 5): `shareNow` sends at once with no queue slot
+      needed (LinkedIn and X within 2 s, Instagram about 15 s), and
+      `externalLink` comes back on all three
 
 Waiting on the user:
 
@@ -399,11 +400,10 @@ Waiting on the user:
 
 ## Risks and open questions
 
-1. **Buffer's `shareNow` is unchecked on a real post.** The analysis is done
-   (see [Buffer findings](#buffer-findings-dec-5)), but no post has gone out
-   through the adapter yet. If `shareNow` waits for a queue slot, the adapter
-   gives up after 2 minutes without retrying and the run says to check
-   Buffer.
+1. **Buffer.** Checked Dec 5 with a real post on all three channels (see
+   [Buffer findings](#buffer-findings-dec-5)). If a post ever stays
+   `sending` for over 2 minutes, the adapter gives up without retrying and
+   the run says to check Buffer.
 2. **Scheduled workflows can switch off.** GitHub disables scheduled workflows
    in public repos after 60 days with no activity. Our own commits count as
    activity, so this only matters if we stop posting for two months. If it
