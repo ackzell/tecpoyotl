@@ -1,8 +1,12 @@
-export type Platform = 'bluesky' | 'linkedin' | 'facebook' | 'threads' | 'x'
+/**
+ * Channels with a direct adapter. Mastodon is added in step 1; the LinkedIn
+ * page, X and Instagram go through the Buffer adapter (step 2).
+ */
+export type Platform = 'bluesky' | 'facebook' | 'threads'
 
 /**
- * A platform connection with credentials already decrypted, as passed to
- * platform adapters. Never leaked in API responses.
+ * A channel's connection as passed to its adapter. Credentials come from
+ * environment variables (GitHub Secrets in CI) and must never be logged.
  */
 export interface PlatformConnection {
   id: string
@@ -20,12 +24,6 @@ export interface PublishResult {
   success: boolean
   platformPostUrl?: string
   errorMessage?: string
-  /**
-   * When a platform rotated/refreshed the credentials during publishing
-   * (e.g. LinkedIn access-token refresh), the raw credential JSON to
-   * re-encrypt and persist. The orchestrator writes it back to the DB.
-   */
-  updatedCredentials?: Record<string, unknown>
 }
 
 export interface PlatformAdapter {

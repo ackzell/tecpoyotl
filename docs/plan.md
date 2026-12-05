@@ -296,6 +296,7 @@ the `LINKEDIN_*` variables all go away.
      image count (using `shared/` limits), and a status view.
    - Reads and writes files through the GitHub API. Image uploads are commits
      to `media/`; video uploads go to the step 3 storage.
+   - Styled with UnoCSS through its Nuxt module (`@unocss/nuxt`).
    - Hosted free on Vercel or Netlify.
 
 ## Risks and open questions

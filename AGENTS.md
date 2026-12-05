@@ -4,21 +4,20 @@ Guidance for AI coding agents working in this repo. Read this before making chan
 
 ## Project
 
-`tecpoyotl` — a personal, single-user social post scheduler (backend only).
-Text-plus-link posts scheduled across Bluesky, LinkedIn, Facebook, Threads, and X.
-There is no frontend beyond the Nuxt scaffold; all logic lives in Nitro server routes.
+`tecpoyotl` — a social post scheduler for a podcast, used by two people.
+Posts are markdown files in this (public) repo; a GitHub Actions cron
+publishes them. Direct adapters cover Bluesky, Mastodon, Facebook Page and
+Threads; Buffer's API covers the LinkedIn page, X and Instagram.
 
-> **Direction change (Dec 2026):** the project is moving to markdown posts in
-> Git, published by a GitHub Actions cron, with Buffer covering the LinkedIn
-> page, X and Instagram. See [`docs/plan.md`](docs/plan.md). The Postgres
-> backend described below is being removed: do not extend it. Port the adapter
-> layer as the plan describes.
+**The design and build order live in [`docs/plan.md`](docs/plan.md).** Read it
+first. The project is mid-migration (step 1 of the plan): the old Postgres
+backend has been removed, and the publisher is being built.
 
 ## Stack
 
-- Nuxt 4 + Nitro — `server/api/**` are the HTTP routes, `server/utils/**` hold shared logic
-- Drizzle ORM + PostgreSQL (via the `postgres` driver); `drizzle-kit` for migrations
-- Zod for request validation
+- Publisher: TypeScript under `publisher/`, run with Node (`tsx`) in GitHub Actions
+- Nuxt 4 scaffold kept for the UI (step 4 of the plan); UnoCSS for styling then
+- Zod for validation (`shared/`, shared by publisher and UI)
 - TypeScript strict; pnpm package manager
 
 ## Commands
@@ -26,50 +25,49 @@ There is no frontend beyond the Nuxt scaffold; all logic lives in Nitro server r
 | Command | Purpose |
 | --- | --- |
 | `pnpm install` | Install deps (needs `allowBuilds: { esbuild: true }` in `pnpm-workspace.yaml`) |
-| `pnpm dev` | Start dev server on http://localhost:3000 |
-| `pnpm build` | Production build |
-| `pnpm typecheck` | `vue-tsc --noEmit` — the verification gate. There is NO lint script. |
-| `pnpm db:up` / `pnpm db:down` | Start/stop the local Postgres container |
-| `pnpm db:generate` | Diff schema -> new migration under `server/db/migrations` |
-| `pnpm db:migrate` | Apply pending migrations to `DATABASE_URL` |
+| `pnpm typecheck` | `vue-tsc -b --noEmit` — the verification gate. Checks the Nuxt projects and `publisher/`. There is NO lint script. |
+| `pnpm build` | Nuxt production build |
 
-Always run `pnpm typecheck` (and `pnpm build` if server code changed) after making changes.
+Always run `pnpm typecheck` after making changes. It must use `-b`: the root
+`tsconfig.json` only lists project references, so without `-b` it checks
+nothing.
 
-## Architecture
+## Layout
 
-- `server/db/schema.ts` — all tables + pgEnum types: `platform_connections`, `posts`, `post_targets`. To change the schema, edit this file, run `pnpm db:generate`, and commit the generated migration.
-- `server/db/client.ts` — Drizzle singleton; throws if `DATABASE_URL` is missing.
-- `server/db/migrations/` — committed migrations; apply with `pnpm db:migrate`.
-- `server/utils/crypto.ts` — `encrypt(json)` / `decrypt<T>(string)`, AES-256-GCM keyed from `ENCRYPTION_KEY`. Credentials are ALWAYS stored encrypted and NEVER returned by any API route.
-- `server/utils/platforms/` — one adapter per platform implementing `PlatformAdapter` (`types.ts`), registered in `registry.ts`. A `PublishResult` may carry `updatedCredentials` (e.g. LinkedIn refresh token); the orchestrator re-encrypts and persists them.
-- `server/utils/publish.ts` — `publishPost(postId)` + `publishDuePosts()` orchestration; idempotent; rolls post status up (draft -> publishing -> done/failed).
-- `server/api/**` — Nitro route handlers; filename suffixes encode the method (`index.post.ts`, `[id].delete.ts`).
+- `publisher/adapters/` — one adapter per channel implementing
+  `PlatformAdapter` (`types.ts`), registered in `registry.ts`. Bluesky works
+  (raw XRPC for now; to be rewritten on `@atproto/api`). Facebook and Threads
+  are stubs that throw `Not implemented`.
+- `publisher/rollup.ts` — computes a post's overall state from its per-channel
+  states.
+- `publisher/tsconfig.json` — Node-only TS project, referenced from the root.
+- Coming in step 1 (see the plan): `posts/`, `status/`, `media/`, `shared/`,
+  `publisher/index.ts`, `.github/workflows/`.
+
+To add a channel: implement `PlatformAdapter` in a new file under
+`publisher/adapters/`, add it to the `Platform` type and to `registry.ts`.
 
 ### Status model
 
-- Post: `draft | scheduled | publishing | done | failed`
-- Target: `pending | publishing | success | failed`
-
-## Platform adapters
-
-- `bluesky` and `linkedin` are implemented (AT Protocol; LinkedIn `w_member_social` OAuth + `POST /rest/posts`).
-- `facebook`, `threads`, `x` are stubs — `publish()` throws `Not implemented`.
-
-To add a platform: implement `PlatformAdapter` in a new file under `server/utils/platforms/`, register it in `registry.ts`, and add a validation branch in the connections create route.
+- Channel (in `status/<post>.json`): `pending` (no entry) | `publishing` | `success` | `failed`
+- Post (computed, never stored): `scheduled | publishing | done | failed`
 
 ## Data & secrets
 
-- Local Postgres runs in Docker via `compose.yaml`; credentials come from `.env` (`POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB`) and compose fails if they are missing. The user/password embedded in `DATABASE_URL` must match them.
-- `.env` is gitignored. Copy `.env.example` -> `.env` and fill in real values. NEVER commit `.env`, never log credentials, never return decrypted credentials from routes.
-- `ENCRYPTION_KEY` must never change once credentials are stored (they become undecryptable).
-- The docker Postgres container only honors `POSTGRES_*` on first init; applying new credentials requires `docker compose down -v`.
+- **The repo is public.** Never commit tokens, passwords or `.env`. Credentials
+  come from environment variables: GitHub Secrets in CI, `.env` locally
+  (gitignored; see `.env.example`). Non-secret IDs go in a committed config file.
+- Never log credentials or include them in status files, errors or commits.
+- `*.bru` files (Bruno API collections) are gitignored because they can hold
+  credentials.
 
 ## Testing
 
-No test framework is configured. Verification is manual: `pnpm dev` plus the curl flows in the README "Quick sanity check". The publish path is best verified with a real Bluesky connection.
+No test framework yet; the plan adds `vitest` in step 1 for the schema,
+due-post selection and roll-up. The publisher will get a `--dry-run` mode for
+manual checks.
 
 ## Gotchas
 
 - `typescript` is pinned to `^5.9.3` — v7 breaks `vue-tsc`; do not upgrade.
-- Import paths inside `server/api/**` are relative to the route file and need the right `../` depth (e.g. `../../../utils/...` from `server/api/posts/[id]/x.ts`).
-- Timestamps use `withTimezone: true`.
+- Timestamps in post files must include a UTC offset.

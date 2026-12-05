@@ -3,9 +3,17 @@ import type {
   PlatformConnection,
   PublishResult,
 } from './types'
-import type { BlueskyCredentials } from './bluesky-auth'
+
+/** Handle + app password. The account DID comes from the session. */
+interface BlueskyCredentials {
+  identifier: string
+  appPassword: string
+}
 
 const POST_RECORD_TYPE = 'app.bsky.feed.post'
+
+/** Loose shape of an XRPC JSON response (success or error). */
+type BlueskyResponse = Record<string, unknown> & { message?: string }
 
 interface BlueskySession {
   accessJwt: string
@@ -29,7 +37,7 @@ async function createSession(
       password: credentials.appPassword,
     }),
   })
-  const data = await res.json().catch(() => ({}))
+  const data = (await res.json().catch(() => ({}))) as BlueskyResponse
   if (!res.ok) {
     const message = data?.message ?? JSON.stringify(data)
     throw new Error(`Bluesky createSession failed: ${message}`)
@@ -94,7 +102,7 @@ export const blueskyAdapter: PlatformAdapter = {
           record,
         }),
       })
-      const data = await res.json().catch(() => ({}))
+      const data = (await res.json().catch(() => ({}))) as BlueskyResponse
       if (!res.ok) {
         const message = data?.message ?? JSON.stringify(data)
         throw new Error(`Bluesky createRecord failed: ${message}`)
@@ -104,7 +112,7 @@ export const blueskyAdapter: PlatformAdapter = {
       const rkey = uri.split('/').pop() ?? ''
       return {
         success: true,
-        platformPostUrl: `https://bsky.app/profile/${credentials.did}/post/${rkey}`,
+        platformPostUrl: `https://bsky.app/profile/${session.did}/post/${rkey}`,
       }
     } catch (error) {
       return {
