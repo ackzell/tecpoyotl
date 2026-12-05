@@ -141,9 +141,8 @@ Notes:
   is the same tradeoff as scheduled posts being visible.
 - Bluesky caps an image at about 1 MB. The publisher shrinks larger images with
   `sharp` before uploading instead of failing the post.
-- **To check in step 1:** that Meta (Facebook, Threads) accepts
-  `raw.githubusercontent.com` URLs. If not, the fallback is the same outside
-  storage video will use.
+- Meta (Facebook, Threads) accepts `raw.githubusercontent.com` URLs
+  (checked Dec 5).
 - Meta fetches images itself, so they can't be shrunk on the way: keep them
   under 4 MB for Facebook, and use JPEG or PNG under 8 MB for Threads.
 
@@ -305,7 +304,7 @@ the `LINKEDIN_*` variables all go away.
 
 ## Progress
 
-Work happens on the `step-1-cleanup` branch (no GitHub remote yet).
+Repo: `ackzell/tecpoyotl` (public); `main` is the default branch.
 
 Step 1:
 
@@ -337,20 +336,21 @@ Step 1:
       count as UTF-8 bytes toward 500 (all checked in `shared/`)
 - [x] Text post checked against the real accounts on Bluesky, Mastodon,
       Facebook and Threads (Dec 5, through the adapters directly)
-- [ ] Check images against real accounts once the repo is public: that Meta accepts
-      `raw.githubusercontent.com` image URLs. Meta fetches images itself, so
-      they must already fit its limits (Facebook 4 MB; Threads 8 MB, JPEG or
-      PNG only); the publisher can't shrink them as it does for Bluesky
+- [x] Image post checked end to end through GitHub Actions on all four
+      channels (Dec 5): Meta accepts `raw.githubusercontent.com` image URLs.
+      Meta fetches images itself, so they must already fit its limits
+      (Facebook 4 MB; Threads 8 MB, JPEG or PNG only); the publisher can't
+      shrink them as it does for Bluesky
 - [x] Workflows: `publish.yml` (cron every 5 minutes, manual dry run) and
       `validate.yml` (push, pull requests, daily); `pnpm validate` checks
       posts, status files, config and the Threads token expiry
 - [x] Docs: README and `AGENTS.md` rewritten for the finished step 1
-- [ ] **Next, once the repo is pushed and the secrets are added:** a dry run
-      from the Actions tab, then the image test post above
+- [x] Repo pushed (public, `ackzell/tecpoyotl`), GitHub Secrets added,
+      dry run and real run from the Actions tab
 
 Waiting on the user:
 
-- [ ] Push the repo to a public GitHub repo
+- [x] Push the repo to a public GitHub repo
 - [x] Credentials: Mastodon token, Meta app with Facebook Page and Threads
       tokens (in local `.env`; the Facebook Page token never expires; the
       Threads token expires 2027-02-03). Still to add as GitHub Secrets once
@@ -377,8 +377,8 @@ Waiting on the user:
    renewing by hand gets annoying.
 5. **Where video lives.** R2 or the podcast host; decide at the start of step 3. R2 means one more account and secret, but works for clips the host
    doesn't serve.
-6. **Meta and GitHub image URLs.** Unverified until step 1 (see
-   [Media](#media)).
+6. **Meta and GitHub image URLs.** Verified Dec 5: Facebook and Threads
+   accept them.
 
 ## Sources
 
