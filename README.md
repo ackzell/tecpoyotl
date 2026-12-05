@@ -1,5 +1,7 @@
 # tecpoyotl
 
+> **[tek-poh-YOH-tl](https://nahuatl.wired-humanities.org/content/tecpoyotl)** in Nahuatl means "town crier, one who makes public announcements".
+
 Social post scheduler for a podcast. Posts are markdown files in this repo; a
 GitHub Actions cron publishes them when they're due.
 
