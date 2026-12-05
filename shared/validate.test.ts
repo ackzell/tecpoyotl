@@ -19,17 +19,17 @@ const image: MediaItem = { src: 'media/p/a.jpg', alt: 'An image' }
 const link = 'https://example-podcast.fm/42'
 
 describe('linkPlacement and channelText', () => {
-  it('uses a card on Bluesky and Facebook when there is no media', () => {
+  it('uses a card on Bluesky, Facebook and LinkedIn when there is no media', () => {
     const p = post({ link })
-    for (const c of ['bluesky', 'facebook'] as Channel[]) {
+    for (const c of ['bluesky', 'facebook', 'linkedin'] as Channel[]) {
       expect(linkPlacement(p, c)).toBe('card')
       expect(channelText(p, c)).toBe('Hello')
     }
   })
 
-  it('adds the link to the text on Mastodon, Threads, LinkedIn and X', () => {
+  it('adds the link to the text on Mastodon, Threads and X', () => {
     const p = post({ link })
-    for (const c of ['mastodon', 'threads', 'linkedin', 'x'] as Channel[]) {
+    for (const c of ['mastodon', 'threads', 'x'] as Channel[]) {
       expect(channelText(p, c)).toBe(`Hello\n\n${link}`)
     }
   })
@@ -75,6 +75,11 @@ describe('textLength', () => {
     expect(textLength('Hola 🎙️', { emojiAsBytes: true })).toBe(5 + 7)
     expect(textLength('¡Año! 🇲🇽', { emojiAsBytes: true })).toBe(6 + 8)
     expect(textLength('Hola 🎙️', {})).toBe(6)
+  })
+
+  it('counts line breaks as newlineLength', () => {
+    expect(textLength('a\nb\r\nc', { newlineLength: 2 })).toBe(7)
+    expect(textLength('a\nb', {})).toBe(3)
   })
 })
 

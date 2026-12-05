@@ -109,7 +109,8 @@ The body is published exactly as written.
 | Bluesky           | External embed card. The adapter fetches the page's Open Graph title, description and image, then uploads the image as a blob. The URL is not added to the text. |
 | Facebook Page     | Sent as the post's `link` field; Facebook builds the card. The URL is not added to the text.                                                                     |
 | Mastodon, Threads | Added to the text on its own line. These platforms build their own preview from the first URL in the text.                                                       |
-| LinkedIn page, X  | Added to the text for now. Step 2's Buffer analysis checks whether Buffer can attach a link card instead.                                                        |
+| LinkedIn page     | Sent as Buffer's `linkAttachment`; Buffer builds the card. The URL is not added to the text.                                                                     |
+| X                 | Added to the text. Buffer has no link card for X; X builds its own from the URL.                                                                                 |
 | Instagram         | Left out. Instagram captions don't make links clickable.                                                                                                         |
 
 The character count includes the link only on channels that add it to the
@@ -172,6 +173,26 @@ checks and skips invalid posts, recording the reason. It checks:
 - The number of images fits each channel: 4 on Bluesky, Mastodon and X.
   Instagram, Threads and Facebook allow more; confirm their limits when
   building. Limits live in `shared/`.
+
+## Buffer findings (Dec 5)
+
+From Buffer's docs, schema introspection and calls with our API key.
+Drafts (`saveToDraft: true`, deleted right after) tested the input shapes
+without posting.
+
+| Question                  | Answer                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API                       | GraphQL at `https://api.buffer.com`, `Authorization: Bearer <key>`. Free plan: 1 key. Our org has three channels: Instagram (business), LinkedIn (page) and X; their IDs are in `tecpoyotl.config.json`.                                                                                                                                                                                                                         |
+| Publish immediately?      | Yes: `createPost` with `mode: shareNow` (`ShareMode` is `addToQueue`, `customScheduled`, `shareNext`, `shareNow`). There is also `publishPostNow(id)` for an existing post. Not yet seen on a real post whether `shareNow` needs a free queue slot.                                                                                                                                                                              |
+| Queue limits              | No weekly limit on our channels (`weeklyPostingLimit` is null). `dailyPostingLimits`: 50 a day on Instagram and LinkedIn, 100 on X. The "10 scheduled posts" figure isn't in the docs.                                                                                                                                                                                                                                           |
+| What `createPost` returns | A union: `PostActionSuccess { post }`, or an error type with `message` (`InvalidInputError`, `LimitReachedError`, `NotFoundError`, `UnauthorizedError`, `UnexpectedError`). Read the post back with `post(input: { id })`: `status` is `draft`, `needs_approval`, `scheduled`, `sending`, `sent` or `error`; `error { message }` says why; `externalLink` is the post's URL on the network (filled on our past Instagram posts). |
+| Link cards                | LinkedIn: `metadata.linkedin.linkAttachment { url }`. Buffer fills in the title, description and thumbnail itself. Not allowed together with images. X has no link attachment field, so the URL stays in the text (X builds its own card from it).                                                                                                                                                                               |
+| Images                    | `assets: [{ image: { url, metadata: { altText } } }]`. A plain URL works: Buffer fetched our `raw.githubusercontent.com` image (it read its size) and keeps our URL as the source, so the file must stay until the post is sent. Formats: jpg, png, webp, heic, avif up to 10 MB; gif up to 15 MB. Several images on Instagram make a carousel (`type: post`; there is no `carousel` type).                                      |
+| Image counts per post     | Not documented. Drafts skip validation, so they can't tell. Our caps stay at X 4, LinkedIn 9, Instagram 10.                                                                                                                                                                                                                                                                                                                      |
+| Text limits               | Buffer checks them on create. Instagram is 2,196 with each line break counted as 2; X 280; LinkedIn 3,000. `shared/` now counts Instagram that way.                                                                                                                                                                                                                                                                              |
+| Video (for step 3)        | Yes: `assets: [{ video: { url } }]` or an uploaded asset ID; uploads go to `https://uploads.buffer.com` (tus, or from a URL, up to 1 GB). Instagram takes `type: reel`. Our past Instagram posts through Buffer were Reels.                                                                                                                                                                                                      |
+| Errors and rate limits    | Typed errors come back as HTTP 200 inside `data`. Others come as a top-level `errors` array with `extensions.code` (`UNAUTHORIZED`, `RATE_LIMIT_EXCEEDED`, ...), sometimes with HTTP 401 or 429 and `Retry-After`. Limits per account: 150 requests per 15 minutes, 600 a day, 1,000 per channel per 30 days (3,000 for our three). A 429 doesn't count. Schema introspection didn't count in our tests.                         |
+| Dec 5 analysis            | Right: one key on the free plan, 3,000 requests a month. One post costs 1 `createPost` plus a few status reads per channel (every 5 s until `sent`), so a few posts a week is far under the quota.                                                                                                                                                                                                                               |
 
 ## Status files and publishing
 
@@ -348,6 +369,22 @@ Step 1:
 - [x] Repo pushed (public, `ackzell/tecpoyotl`), GitHub Secrets added,
       dry run and real run from the Actions tab
 
+Step 2:
+
+- [x] Buffer analysis (see [Buffer findings](#buffer-findings-dec-5))
+- [x] Buffer adapter (`publisher/adapters/buffer.ts`) for LinkedIn page, X
+      and Instagram: `createPost` with `shareNow`, images by URL with alt
+      text, LinkedIn link card, then reads the post until `sent` (stores
+      `externalLink`) or `error`. Once the post is created, a failure is
+      final (no retry), since a retry could post twice: the adapter throws
+      `FinalError` and the run records 3 attempts
+- [x] Channel IDs in `tecpoyotl.config.json`; `BUFFER_API_KEY` in
+      `publish.yml`
+- [ ] Add `BUFFER_API_KEY` as a GitHub Secret
+- [ ] Real post on LinkedIn, X and Instagram through the adapter. Still to
+      see: whether `shareNow` sends at once, how long `sending` lasts, and
+      whether `externalLink` is filled for LinkedIn and X
+
 Waiting on the user:
 
 - [x] Push the repo to a public GitHub repo
@@ -362,10 +399,11 @@ Waiting on the user:
 
 ## Risks and open questions
 
-1. **Buffer is unverified.** Everything about Buffer comes from the Dec 5
-   analysis and hasn't been checked yet. Step 2 starts with that analysis.
-   If Buffer can't publish immediately, or the free plan doesn't fit, the
-   LinkedIn page, X and Instagram need another route.
+1. **Buffer's `shareNow` is unchecked on a real post.** The analysis is done
+   (see [Buffer findings](#buffer-findings-dec-5)), but no post has gone out
+   through the adapter yet. If `shareNow` waits for a queue slot, the adapter
+   gives up after 2 minutes without retrying and the run says to check
+   Buffer.
 2. **Scheduled workflows can switch off.** GitHub disables scheduled workflows
    in public repos after 60 days with no activity. Our own commits count as
    activity, so this only matters if we stop posting for two months. If it

@@ -11,8 +11,8 @@ Threads; Buffer's API covers the LinkedIn page, X and Instagram.
 
 **The design and build order live in [`docs/plan.md`](docs/plan.md).** Read it
 first; its **Progress** section says what's done. Step 1 (repo format,
-publisher, the four direct adapters, both workflows) is built; step 2 is the
-Buffer adapter.
+publisher, the four direct adapters, both workflows) and step 2 (the Buffer
+adapter) are built; step 3 is video.
 
 ## Stack
 
@@ -67,7 +67,9 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
   the final text, an optional card link and media URLs; they read credentials
   from env (`requireEnv`) and throw on failure. Bluesky (`@atproto/api`), Mastodon
   (plain `fetch`), Facebook and Threads (both through `meta.ts`, a small Graph
-  API client) are done. `media.ts` downloads images and fits them under a
+  API client) are done. `buffer.ts` covers LinkedIn, X and Instagram through
+  Buffer's GraphQL API. An adapter throws `FinalError` when retrying could
+  post twice or can't help; the run then records no further attempts. `media.ts` downloads images and fits them under a
   byte limit with `sharp`; `opengraph.ts` reads a page's preview for link
   cards. Adapters use `context.fetch` so tests can pass `fakeFetch`
   (`fake-fetch.ts`) and never reach a real API.

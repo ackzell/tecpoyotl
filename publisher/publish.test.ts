@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import type { Channel } from '../shared/channels'
 import type { Post } from '../shared/post'
-import type { PlatformAdapter, PostToPublish } from './adapters/types'
+import { FinalError, type PlatformAdapter, type PostToPublish } from './adapters/types'
 import { run, safeError, type RunOptions } from './publish'
 import type { StatusFile } from './status'
 
@@ -150,6 +150,23 @@ describe('run', () => {
       state: 'failed',
       at: now.toISOString(),
       error: 'No adapter for x yet',
+      attempts: 3,
+    })
+  })
+
+  it('fails a channel without retries when the adapter throws a FinalError', async () => {
+    const h = harness()
+    h.options.adapters.mastodon = {
+      channel: 'mastodon',
+      publish: async () => {
+        throw new FinalError('may already be out')
+      },
+    }
+    await run(h.options)
+    expect(h.written.get('ep42')?.mastodon).toEqual({
+      state: 'failed',
+      at: now.toISOString(),
+      error: 'may already be out',
       attempts: 3,
     })
   })

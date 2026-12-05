@@ -3,14 +3,15 @@
 Social post scheduler for a podcast. Posts are markdown files in this repo; a
 GitHub Actions cron publishes them when they're due.
 
-| Channel                                   | Runs on                          |
-| ----------------------------------------- | -------------------------------- |
-| Bluesky, Mastodon, Facebook Page, Threads | Direct APIs (free)               |
-| LinkedIn page, X, Instagram               | Buffer's API (free plan; step 2) |
+| Channel                                   | Runs on                  |
+| ----------------------------------------- | ------------------------ |
+| Bluesky, Mastodon, Facebook Page, Threads | Direct APIs (free)       |
+| LinkedIn page, X, Instagram               | Buffer's API (free plan) |
 
-**Status:** step 1 of [`docs/plan.md`](docs/plan.md) is built: the four direct
-channels publish text and images from `posts/`. Buffer (LinkedIn page, X,
-Instagram), video and a web UI come next. The plan has the full design.
+**Status:** steps 1 and 2 of [`docs/plan.md`](docs/plan.md) are built: all
+seven channels publish text and images from `posts/` (the Buffer channels
+still need their first real post). Video and a web UI come next. The plan has
+the full design.
 
 ## Scheduling a post
 
@@ -46,8 +47,8 @@ The body is published exactly as written. Put images in `media/<post id>/` and
 leave them there until the post has gone out everywhere: the platforms fetch
 them from `raw.githubusercontent.com`. Keep them under 4 MB, JPEG or PNG
 (Facebook and Threads fetch them as they are; Bluesky and Mastodon images are
-shrunk automatically). Until step 2, `linkedin`, `x` and `instagram` have no
-adapter: a post that lists them fails on those channels.
+shrunk automatically). Instagram needs at least one image and leaves the link
+out (captions don't make links clickable).
 
 The **Validate** workflow checks every post on push, so a mistake (missing
 offset, text too long for a channel, missing alt text, a missing image) shows

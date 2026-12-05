@@ -2,5 +2,10 @@
   "branch": "main",
   "mastodon": { "instanceUrl": "https://mastodon.online" },
   "facebook": { "pageId": "114707937245301" },
-  "threads": { "userId": "29360209073640109", "tokenExpires": "2027-02-03" }
+  "threads": { "userId": "29360209073640109", "tokenExpires": "2027-02-03" },
+  "buffer": {
+    "linkedin": "6a6f6aa799afb44349ea96c1",
+    "x": "629e87920e6501698e0eebbd",
+    "instagram": "6b1439228541f09ecb582b3e"
+  }
 }

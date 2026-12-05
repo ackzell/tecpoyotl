@@ -28,10 +28,13 @@ const URL_PATTERN = /https?:\/\/\S+/g
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u
 const utf8 = new TextEncoder()
 
-function graphemes(text: string, emojiAsBytes = false): number {
+type CountOptions = Pick<ChannelLimits, 'urlLength' | 'emojiAsBytes' | 'newlineLength'>
+
+function graphemes(text: string, { emojiAsBytes, newlineLength }: CountOptions): number {
   let n = 0
   for (const { segment } of segmenter.segment(text)) {
-    n += emojiAsBytes && EMOJI.test(segment) ? utf8.encode(segment).length : 1
+    if (newlineLength !== undefined && (segment === '\n' || segment === '\r\n')) n += newlineLength
+    else n += emojiAsBytes && EMOJI.test(segment) ? utf8.encode(segment).length : 1
   }
   return n
 }
@@ -42,16 +45,14 @@ function graphemes(text: string, emojiAsBytes = false): number {
  * English (accented letters, ñ, ¿ and ¡ count as one, even when decomposed).
  * X weighs some scripts (e.g. CJK) double; we don't post in those, so that
  * is not modelled. With `emojiAsBytes`, each emoji counts as its UTF-8
- * byte length, as Threads counts it.
+ * byte length, as Threads counts it; with `newlineLength`, each line break
+ * counts that much, as Instagram (through Buffer) counts it.
  */
-export function textLength(
-  text: string,
-  limits: Pick<ChannelLimits, 'urlLength' | 'emojiAsBytes'>,
-): number {
-  if (limits.urlLength === undefined) return graphemes(text, limits.emojiAsBytes)
+export function textLength(text: string, limits: CountOptions): number {
+  if (limits.urlLength === undefined) return graphemes(text, limits)
   const urls = text.match(URL_PATTERN) ?? []
   const rest = text.replace(URL_PATTERN, '')
-  return graphemes(rest, limits.emojiAsBytes) + urls.length * limits.urlLength
+  return graphemes(rest, limits) + urls.length * limits.urlLength
 }
 
 /** Distinct URLs in a text. */

@@ -35,6 +35,8 @@ export interface ChannelLimits {
   urlLength?: number
   /** Count each emoji as its UTF-8 byte length (Threads does). */
   emojiAsBytes?: boolean
+  /** Count each line break as this many characters (Instagram counts 2). */
+  newlineLength?: number
   /** Max distinct links in the final text. */
   maxLinks?: number
   /** Max images per post. */
@@ -47,8 +49,12 @@ export interface ChannelLimits {
 /**
  * Threads: 500 characters with emoji counted as UTF-8 bytes, at most 5 links,
  * carousels of up to 20 (Meta docs, Dec 2026). Facebook documents no limit
- * for multi-photo posts; 10 is our own cap. Instagram and LinkedIn image
- * limits are confirmed in step 2 (Buffer).
+ * for multi-photo posts; 10 is our own cap.
+ *
+ * LinkedIn, X and Instagram go through Buffer, which checks text limits when
+ * a post is created (Buffer docs, Dec 2026): Instagram 2,196 with each line
+ * break counted as 2. Buffer documents no image counts; LinkedIn 9 and
+ * Instagram 10 are our own caps until a real post shows more work.
  */
 export const CHANNEL_LIMITS: Record<Channel, ChannelLimits> = {
   bluesky: { maxLength: 300, maxImages: 4, requiresMedia: false, link: 'card' },
@@ -62,7 +68,13 @@ export const CHANNEL_LIMITS: Record<Channel, ChannelLimits> = {
     requiresMedia: false,
     link: 'text',
   },
-  linkedin: { maxLength: 3000, maxImages: 9, requiresMedia: false, link: 'text' },
+  linkedin: { maxLength: 3000, maxImages: 9, requiresMedia: false, link: 'card' },
   x: { maxLength: 280, urlLength: 23, maxImages: 4, requiresMedia: false, link: 'text' },
-  instagram: { maxLength: 2200, maxImages: 10, requiresMedia: true, link: 'none' },
+  instagram: {
+    maxLength: 2196,
+    newlineLength: 2,
+    maxImages: 10,
+    requiresMedia: true,
+    link: 'none',
+  },
 }

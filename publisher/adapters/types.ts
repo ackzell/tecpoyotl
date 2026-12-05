@@ -35,6 +35,14 @@ export interface PlatformAdapter {
   publish(post: PostToPublish, context: PublishContext): Promise<PublishResult>
 }
 
+/**
+ * A failure that retrying won't fix, or where a retry could post twice (the
+ * platform may already have the post). The channel fails without retries.
+ */
+export class FinalError extends Error {
+  override name = 'FinalError'
+}
+
 /** The message of a caught error. */
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)

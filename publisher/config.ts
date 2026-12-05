@@ -22,7 +22,7 @@ export const configSchema = z.strictObject({
       tokenExpires: z.iso.date().optional(),
     })
     .optional(),
-  /** Buffer channel IDs (step 2). */
+  /** Buffer channel IDs (from Buffer's `channels` query). */
   buffer: z
     .strictObject({
       linkedin: z.string().min(1).optional(),

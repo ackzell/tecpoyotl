@@ -1,7 +1,12 @@
 import type { Channel } from '../shared/channels'
 import type { Post } from '../shared/post'
 import { channelText, linkPlacement } from '../shared/validate'
-import type { PlatformAdapter, PostToPublish, PublishContext } from './adapters/types'
+import {
+  FinalError,
+  type PlatformAdapter,
+  type PostToPublish,
+  type PublishContext,
+} from './adapters/types'
 import { findDue, MAX_ATTEMPTS } from './due'
 import type { StatusFile } from './status'
 
@@ -42,6 +47,8 @@ export interface ChannelOutcome {
   ok: boolean
   url?: string
   error?: string
+  /** Set when retrying won't help or could post twice. */
+  final?: boolean
 }
 
 export interface PlannedChannel {
@@ -141,9 +148,9 @@ export async function run(options: RunOptions): Promise<RunReport> {
         status[channel] = { state: 'success', at, url: outcome.url }
         marks.push(`${channel} ok`)
       } else {
-        const attempts = options.adapters[channel]
-          ? (previous[channel]?.attempts ?? 0) + 1
-          : MAX_ATTEMPTS // no adapter: retrying won't help
+        const attempts = outcome.final
+          ? MAX_ATTEMPTS // retrying won't help, or could post twice
+          : (previous[channel]?.attempts ?? 0) + 1
         status[channel] = { state: 'failed', at, error: outcome.error, attempts }
         marks.push(`${channel} failed`)
       }
@@ -167,7 +174,13 @@ async function publishChannel(
 ): Promise<ChannelOutcome> {
   const adapter = options.adapters[channel]
   if (!adapter) {
-    return { postId: post.id, channel, ok: false, error: `No adapter for ${channel} yet` }
+    return {
+      postId: post.id,
+      channel,
+      ok: false,
+      error: `No adapter for ${channel} yet`,
+      final: true,
+    }
   }
   try {
     const result = await adapter.publish(
@@ -176,6 +189,12 @@ async function publishChannel(
     )
     return { postId: post.id, channel, ok: true, url: result.url }
   } catch (error) {
-    return { postId: post.id, channel, ok: false, error: safeError(error, options.context.env) }
+    return {
+      postId: post.id,
+      channel,
+      ok: false,
+      error: safeError(error, options.context.env),
+      final: error instanceof FinalError,
+    }
   }
 }
