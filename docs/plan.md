@@ -353,6 +353,37 @@ not as silently missed posts.
    - Styled with UnoCSS through its Nuxt module (`@unocss/nuxt`).
    - Hosted free on Vercel or Netlify.
 
+### Optional: authoring help in the editor
+
+**Not decided** (Dec 5). It could come before step 4, since it helps whoever
+writes posts in an editor today. If we do it, these are the pieces, and each
+one stands on its own:
+
+1. **A JSON Schema generated from the Zod schema.** `z.toJSONSchema()` (Zod 4)
+   on `postFrontmatterSchema`, committed as `shared/post.schema.json`, with a
+   test that fails when it's out of date. Zod stays the only source; the UI
+   can reuse the file. Field descriptions become hover docs in the editor.
+2. **Live frontmatter checks in VS Code.** Red Hat's YAML extension
+   (`redhat.vscode-yaml`) only validates YAML files, not frontmatter in
+   `.md`. [remark-lint-frontmatter-schema](https://github.com/JulianCataldo/remark-lint-frontmatter-schema)
+   with the `unifiedjs.vscode-remark` extension does: it checks frontmatter
+   against a JSON Schema and reads the same `yaml.schemas` settings. It catches
+   unknown keys, unknown channels, missing `alt` and a `publishAt` without an
+   offset as you type. Cost: a few dev dependencies (`remark-cli`,
+   `remark-frontmatter`, the plugin), a `.remarkrc` and a third-party package.
+3. **A VS Code task for the full check.** `pnpm validate` already prints
+   GitHub annotations (`::error file=...::message`); a problem matcher turns
+   them into entries in the Problems panel. This covers what JSON Schema can't
+   express: per-channel text length (graphemes, links counted as 23 on X),
+   image counts, missing files and the video rules. Run on demand, no new
+   dependencies.
+4. **A snippet and recommended extensions.** A `post` snippet with a
+   frontmatter skeleton (a `publishAt` with an offset), and
+   `.vscode/extensions.json` so the editor offers the extensions.
+
+1, 3 and 4 need no new dependencies; 2 adds the live underlines. None of it
+helps on github.com, where the Validate check stays the safety net.
+
 ## Progress
 
 Repo: `ackzell/tecpoyotl` (public); `main` is the default branch.
@@ -472,6 +503,10 @@ Waiting on the user:
    URLs aren't enough.
 7. **Meta and GitHub image URLs.** Verified Dec 5: Facebook and Threads
    accept them.
+8. **Authoring help in the editor.** Open: whether to add it before the UI,
+   and whether to take the remark dependencies for live checks or stop at the
+   schema, task and snippet. See
+   [Optional: authoring help in the editor](#optional-authoring-help-in-the-editor).
 
 ## Sources
 
