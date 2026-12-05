@@ -28,7 +28,7 @@ override in `pnpm-workspace.yaml` and keeps its own CLI (`nuxt dev`/`build`).
 
 | Command                   | Purpose                                                                                                      |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `pnpm install`            | Install deps (needs `allowBuilds: { esbuild: true }` in `pnpm-workspace.yaml`)                               |
+| `pnpm install`            | Install deps (needs `allowBuilds` for `esbuild` and `sharp` in `pnpm-workspace.yaml`)                        |
 | `pnpm check`              | **The verification gate.** `vp check` (format, lint, type check) then `vue-tsc -b --noEmit` (Vue/Nuxt types) |
 | `pnpm test`               | `vp test` — Vitest, runs once. Tests are `*.test.ts` next to the code.                                       |
 | `pnpm fmt`                | `vp fmt` — format everything (no semicolons, single quotes)                                                  |
@@ -62,9 +62,12 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
 - `publisher/adapters/` — one adapter per channel implementing
   `PlatformAdapter` (`types.ts`), registered in `registry.ts`. Adapters get
   the final text, an optional card link and media URLs; they read credentials
-  from env (`requireEnv`) and throw on failure. Bluesky works for text (raw
-  XRPC for now; to be rewritten on `@atproto/api`). Facebook and Threads are
-  stubs that throw `Not implemented`.
+  from env (`requireEnv`) and throw on failure. Bluesky (`@atproto/api`) and
+  Mastodon (plain `fetch`) are done; Facebook and Threads are stubs that
+  throw `Not implemented`. `media.ts` downloads images and fits them under a
+  byte limit with `sharp`; `opengraph.ts` reads a page's preview for link
+  cards. Adapters use `context.fetch` so tests can pass `fakeFetch`
+  (`fake-fetch.ts`) and never reach a real API.
 - `publisher/rollup.ts` — computes a post's overall state from its per-channel
   states.
 - `publisher/tsconfig.json` — Node-only TS project, referenced from the root.

@@ -321,8 +321,13 @@ Step 1:
       write status, `--dry-run` (`pnpm publisher`, `pnpm publisher:dry`).
       Channels without an adapter fail without retries. Config lives in
       `tecpoyotl.config.json`.
-- [ ] **Next:** Adapters: Bluesky on `@atproto/api` (link card, images), Mastodon,
-      Facebook Page, Threads
+- [x] Bluesky adapter on `@atproto/api`: facets, link card from Open Graph
+      (URL in the text if the page can't be read), images shrunk under 1 MB
+      with `sharp`, alt text and aspect ratio
+- [x] Mastodon adapter: image upload with alt text (waits while processing),
+      `Idempotency-Key` from the post ID so a retry doesn't post twice
+- [ ] **Next:** Adapters: Facebook Page, Threads (check image limits and that
+      Meta accepts `raw.githubusercontent.com` URLs)
 - [ ] Workflows: `publish.yml` (cron) and `validate.yml` (on push)
 - [ ] Docs: README and `AGENTS.md` rewritten for the finished step 1
 

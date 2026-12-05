@@ -100,8 +100,14 @@ describe('run', () => {
   it('passes each channel its own text, card link and media URLs', async () => {
     const h = harness({ posts: [post({ link })] })
     await run(h.options)
-    expect(h.received.bluesky).toEqual({ text: '¡Nuevo episodio!', cardLink: link, media: [] })
+    expect(h.received.bluesky).toEqual({
+      id: 'ep42',
+      text: '¡Nuevo episodio!',
+      cardLink: link,
+      media: [],
+    })
     expect(h.received.mastodon).toEqual({
+      id: 'ep42',
       text: `¡Nuevo episodio!\n\n${link}`,
       cardLink: undefined,
       media: [],
@@ -112,6 +118,7 @@ describe('run', () => {
     })
     await run(withImage.options)
     expect(withImage.received.bluesky).toEqual({
+      id: 'ep42',
       text: `¡Nuevo episodio!\n\n${link}`,
       cardLink: undefined,
       media: [{ url: 'https://raw.example/media/ep42/a.jpg', alt: 'Invitada' }],

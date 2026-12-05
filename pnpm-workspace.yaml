@@ -1,5 +1,6 @@
 allowBuilds:
   esbuild: true
+  sharp: true
 # Vite+ : every package that imports `vite` (Nuxt included) gets the Vite+ core.
 overrides:
   vite: 'npm:@voidzero-dev/vite-plus-core@8.4.0'

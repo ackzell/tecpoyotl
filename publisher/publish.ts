@@ -64,6 +64,7 @@ export function buildPost(
   resolveMediaUrl: (src: string) => string,
 ): PostToPublish {
   return {
+    id: post.id,
     text: channelText(post, channel),
     cardLink: linkPlacement(post, channel) === 'card' ? post.link : undefined,
     media: post.media.map((m) => ({ url: resolveMediaUrl(m.src), alt: m.alt })),

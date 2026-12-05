@@ -3,6 +3,8 @@ import type { Config } from '../config'
 
 /** A post as one channel publishes it, after link and media handling. */
 export interface PostToPublish {
+  /** The post's ID (its filename). Stable across retries. */
+  id: string
   /** Final text, link included where the channel puts it in the text. */
   text: string
   /** Set only when the channel should attach `link` as a preview card. */
@@ -18,6 +20,8 @@ export interface PostToPublish {
 export interface PublishContext {
   config: Config
   env: NodeJS.ProcessEnv
+  /** HTTP client for adapters; tests pass a fake. Defaults to the global `fetch`. */
+  fetch?: typeof fetch
 }
 
 export interface PublishResult {
@@ -29,6 +33,11 @@ export interface PublishResult {
 export interface PlatformAdapter {
   channel: Channel
   publish(post: PostToPublish, context: PublishContext): Promise<PublishResult>
+}
+
+/** The message of a caught error. */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 /** Read a required env var, failing with its name (never its value). */
