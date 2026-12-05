@@ -1,0 +1,327 @@
+# Tecpoyotl: merged plan
+
+Dec 5, 2026
+
+This merges the podcast social scheduling plan (Dec 5, 2026) with the backend
+already in this repo (commit `0d37268`). The plan's architecture wins: posts
+live as markdown files in Git and a GitHub Actions cron publishes them. From
+the existing code we keep the adapter layer and the publishing logic, and we
+remove the database and the API server.
+
+## Decisions
+
+| Topic | Decision | Why |
+| --- | --- | --- |
+| Where posts live | One markdown file per post, in this repo | A few posts a week needs no database. Usable from github.com with no UI. Nothing to host or secure. Edit history for free. |
+| Where status lives | Separate JSON files under `status/`, written only by the bot | Bot commits never touch files people edit, so pushes don't conflict |
+| What runs the publisher | A TypeScript script on a GitHub Actions cron | No server to host. Keys live in GitHub Secrets. |
+| Personal LinkedIn profile | Dropped | The LinkedIn page goes through Buffer. Renewing LinkedIn OAuth tokens is awkward without a server. |
+| Postgres, Drizzle, API routes | Removed | Replaced by files in Git |
+| UI | Nuxt, built last (step 4) | It edits the same files through the GitHub API |
+| Repo visibility | Public | Actions minutes are free, so the cron can run every 5 minutes. Scheduled posts are visible before they go out; we accept that. |
+| Links | A preview card where the platform supports attaching one; otherwise the URL goes in the text | Cards look better than a bare URL |
+| Media | Images in steps 1–2; video is its own step (3), before the UI | Instagram needs images from the start. Video matters, but every platform handles it differently and it needs storage outside Git. |
+| Threads token | Renew it by hand for now; revisit later | Renewing it automatically needs a PAT that can write secrets |
+
+## Channels
+
+| Channel | Runs on | Existing code |
+| --- | --- | --- |
+| Bluesky | Own adapter | Working adapter; port it to `@atproto/api` |
+| Mastodon | Own adapter | New |
+| Facebook Page | Own adapter (Graph API) | Stub; implement it |
+| Threads | Own adapter (Threads API) | Stub; implement it |
+| LinkedIn page | Buffer | Replaces the personal-profile LinkedIn adapter |
+| X | Buffer | Replaces the `x` stub |
+| Instagram | Buffer; needs at least one image | New |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    UI["Nuxt dashboard (step 4)<br/>calendar, composer, status"] -- commits via GitHub API --> Posts
+    GH["Edit on github.com<br/>(steps 1–3)"] --> Posts
+    Posts["posts/*.md<br/>written by people"] -- read --> Cron["GitHub Actions cron<br/>publisher script"]
+    Cron -- commits --> Status["status/*.json<br/>written by the bot"]
+    Status -- read --> Cron
+    Status -- read --> UI
+    Cron --> Direct["Direct adapters<br/>Bluesky, Mastodon,<br/>Facebook Page, Threads"]
+    Cron --> Buffer["Buffer adapter<br/>LinkedIn page, X, Instagram"]
+```
+
+### Repo layout
+
+```
+posts/                     one markdown file per post (people write)
+status/                    one JSON file per post (the bot writes)
+media/                     images, one folder per post (video lives outside Git)
+shared/                    post schema (Zod) + per-channel limits; used by publisher and UI
+publisher/
+  index.ts                 entry point: find due posts, publish, write status
+  publish.ts               orchestration, ported from server/utils/publish.ts
+  adapters/                one file per adapter + registry.ts + types.ts
+.github/workflows/
+  publish.yml              cron: runs the publisher
+  validate.yml             on push: validates every post file
+app/                       Nuxt UI (step 4)
+```
+
+Nuxt 4 auto-imports `shared/` into both app and server code, so the composer
+and the publisher use the same schema and character limits. The publisher runs
+with `tsx`.
+
+## Post format
+
+`posts/2026-12-12-ep42.md`. The filename without `.md` is the post's ID.
+
+```md
+---
+publishAt: 2026-12-12T09:00:00-06:00
+channels: [bluesky, mastodon, facebook, threads, linkedin, x, instagram]
+link: https://example-podcast.fm/42
+media:
+  - src: media/2026-12-12-ep42/guest.jpg
+    alt: Our guest laughing at the mic
+  - src: https://cdn.example-podcast.fm/covers/42.jpg
+    alt: Episode 42 cover art
+text:
+  x: Shorter version for X's 280 characters
+---
+New episode! We talk about ...
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `publishAt` | no | ISO time **with offset**. If it's missing, or `draft: true` is set, the post is a draft and never publishes. |
+| `channels` | yes | Which channels to post to |
+| `link` | no | Shown as a preview card or added to the text, depending on the channel (see [Links](#links)) |
+| `media` | for Instagram | List of images. Each has `src` (a file under `media/`, or an https URL) and `alt` (required). See [Media](#media). |
+| `text.<channel>` | no | Replaces the body for one channel, e.g. when the body is too long for X |
+| `draft` | no | `true` keeps the post from publishing even if it has a `publishAt` |
+
+The body is published exactly as written.
+
+### Links
+
+| Channel | How `link` is used |
+| --- | --- |
+| Bluesky | External embed card. The adapter fetches the page's Open Graph title, description and image, then uploads the image as a blob. The URL is not added to the text. |
+| Facebook Page | Sent as the post's `link` field; Facebook builds the card. The URL is not added to the text. |
+| Mastodon, Threads | Added to the text on its own line. These platforms build their own preview from the first URL in the text. |
+| LinkedIn page, X | Added to the text for now. Step 2's Buffer analysis checks whether Buffer can attach a link card instead. |
+| Instagram | Left out. Instagram captions don't make links clickable. |
+
+The character count includes the link only on channels that add it to the
+text. If the card fetch fails on Bluesky, the adapter adds the URL to the text
+instead, so the post still goes out.
+
+**If a post has media, there's no card:** the link goes into the text on every
+channel except Instagram. A Bluesky post holds either images or a link card,
+not both, and Facebook and Mastodon behave the same way in practice.
+
+### Media
+
+Images only for now; video is step 3.
+
+**Every media item ends up as a public URL.** Files committed under `media/`
+already have one at `raw.githubusercontent.com/<owner>/<repo>/main/<path>`,
+because the repo is public. The publisher turns repo paths into these URLs.
+
+| Channel | How the image gets there |
+| --- | --- |
+| Threads, Facebook Page, Buffer (LinkedIn page, X, Instagram) | The platform fetches it from the public URL |
+| Bluesky, Mastodon | The publisher downloads it and uploads it (Bluesky blob, Mastodon media endpoint) with its alt text |
+
+Notes:
+
+- A file must stay at its URL until the post has gone out on every channel.
+  Delete or move images only after that.
+- Images are public as soon as they're pushed, before the post goes out. This
+  is the same tradeoff as scheduled posts being visible.
+- Bluesky caps an image at about 1 MB. The publisher shrinks larger images with
+  `sharp` before uploading instead of failing the post.
+- **To check in step 1:** that Meta (Facebook, Threads) accepts
+  `raw.githubusercontent.com` URLs. If not, the fallback is the same outside
+  storage video will use.
+
+What people do by editing files (this closes gaps in the current API):
+
+| To... | Do this |
+| --- | --- |
+| Reschedule or edit a scheduled post | Edit the file before it publishes |
+| Unschedule | Set `draft: true` or remove `publishAt` |
+| Delete | Delete the file |
+| Retry a failed channel | Delete that channel's entry from the post's status file |
+
+### Validation
+
+`validate.yml` runs on every push and fails if a post file is broken, so you
+see mistakes when you save, not at publish time. The publisher runs the same
+checks and skips invalid posts, recording the reason. It checks:
+
+- The frontmatter matches the schema in `shared/`, and `publishAt` has an offset.
+- Each channel's final text (override or body, plus the link where it's added
+  to the text) fits that channel's
+  limit: Bluesky 300 graphemes, X 280 (each link counts as 23), Mastodon 500
+  (instance default), Threads 500, Instagram 2,200, LinkedIn 3,000, Facebook
+  effectively unlimited.
+- Instagram posts have at least one media item.
+- Every media item has `alt` text, and repo paths point to files that exist.
+- The number of images fits each channel: 4 on Bluesky, Mastodon and X.
+  Instagram, Threads and Facebook allow more; confirm their limits when
+  building. Limits live in `shared/`.
+
+## Status files and publishing
+
+`status/2026-12-12-ep42.json`:
+
+```json
+{
+  "bluesky": { "state": "success", "url": "https://bsky.app/...", "at": "2026-12-12T15:01:12Z" },
+  "x": { "state": "failed", "error": "Buffer 429 ...", "attempts": 2, "at": "..." },
+  "threads": { "state": "publishing", "at": "..." }
+}
+```
+
+If a channel has no entry, it's pending. Step 3 adds a `processing` state for
+video still being processed by the platform; it stores the platform's media
+or container ID so a later run can finish the post. The post's overall state (scheduled /
+publishing / done / failed) is computed from these entries using the roll-up
+logic in the current `publish.ts`. It is not stored.
+
+Each run of the publisher:
+
+1. Reads `posts/` and `status/` and finds posts that are due: not a draft,
+   `publishAt <= now`, and at least one channel still pending, or failed with
+   fewer than 3 attempts.
+2. **Claims** the post: writes `publishing` for its channels, then commits and
+   pushes. If the run crashes after this, the channel stays `publishing`
+   instead of posting twice on the next run. The run summary lists any stuck
+   `publishing` entries so you can retry them by hand.
+3. Calls each adapter, then commits each post's results.
+
+Safeguards:
+
+- **Runs never overlap.** `concurrency: { group: publish, cancel-in-progress: false }`.
+- **Pushes don't fail on conflicts.** The bot only writes `status/`. Before
+  each push it runs `git pull --rebase` and retries up to 3 times.
+- **No workflow loops.** Commits made with `GITHUB_TOKEN` don't trigger other
+  workflows. The workflow needs `permissions: contents: write`.
+- **Dry runs.** `--dry-run` prints what would be published and calls no API.
+  We have no test framework, so this is the main way to check the publisher.
+
+## Secrets and config
+
+GitHub Secrets: `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`, `MASTODON_TOKEN`,
+`FACEBOOK_PAGE_TOKEN`, `THREADS_TOKEN`, `BUFFER_API_KEY`.
+
+Non-secret values go in a committed config file: Mastodon instance URL,
+Facebook page ID, Threads user ID, and Buffer channel IDs for LinkedIn, X and
+Instagram. The repo is public, so this file must never hold a token.
+
+**Renewing the Threads token by hand:** long-lived Threads tokens last about
+60 days (check this before building). When you renew the token, also set
+`threadsTokenExpires` in the config file. The publisher warns in the run
+summary when expiry is 7 days away or less, and the validate workflow fails
+once the date has passed. That way an expired token shows up as a red check,
+not as silently missed posts.
+
+`ENCRYPTION_KEY`, `DATABASE_URL`, `CRON_SECRET`, the `POSTGRES_*` variables and
+the `LINKEDIN_*` variables all go away.
+
+## What happens to the current code
+
+| Current file(s) | Fate |
+| --- | --- |
+| `server/utils/platforms/types.ts`, `registry.ts` | Keep, moved to `publisher/adapters/`. Credentials come from env and config, not a DB row. `PostToPublish` gains `media` (URL + alt per item). |
+| `server/utils/platforms/bluesky.ts` | Rewrite on `@atproto/api`, which detects links and makes them clickable |
+| `server/utils/platforms/facebook.ts`, `threads.ts` | Implement in step 1 |
+| `server/utils/publish.ts` | Port the per-channel loop, error capture and roll-up to work on files |
+| `server/utils/platforms/x.ts` | Delete; X goes through Buffer |
+| `server/utils/platforms/linkedin*.ts`, `bluesky-auth.ts` | Delete |
+| `server/api/**` (all routes) | Delete |
+| `server/db/**`, `drizzle.config.ts`, `compose.yaml`, `server/utils/crypto.ts` | Delete |
+| `drizzle-orm`, `postgres`, `drizzle-kit` dependencies | Remove |
+| `docs/tecpoyotl-collection/` (Bruno) | Delete; it tests routes that are going away, and `Register BSKY.bru` holds a password field |
+| `README.md`, `AGENTS.md`, `.env.example` | Rewrite for the new design |
+
+## Build order
+
+1. **Clean up, then build the repo format and the publisher (no UI).**
+   - Remove the Postgres stack and the LinkedIn code.
+   - Add `shared/`, `publisher/`, both workflows, and the Bluesky, Mastodon,
+     Facebook and Threads adapters, with image support.
+   - Add `vitest` for the logic that doesn't call APIs: the schema, finding due
+     posts, and the roll-up.
+   - Schedule posts by editing markdown on github.com.
+2. **Buffer analysis, then the Buffer adapter.**
+   - First, analyse Buffer's API against its documentation and with a real
+     API key, and write the findings into this plan. The questions to answer:
+     - Can a post be published immediately, or only scheduled with `dueAt`?
+       Does a post with a due time still use one of the 10 queue slots?
+     - What does `createPost` return? How do we find out whether the post
+       actually went out, and get its URL?
+     - Can Buffer attach a link card for LinkedIn and X, or only a URL in the
+       text?
+     - How do image posts work: formats, size limits, how many images per
+       post on each channel, alt text, and how long Buffer needs the image URL
+       to stay reachable?
+     - Does the API support video (Instagram Reels, X and LinkedIn video), and
+       how? The answer feeds step 3.
+     - Which errors and rate limits can come back, and what counts toward the
+       3,000 requests a month? The publisher must call Buffer only when a post
+       is due, never on every run.
+     - Are the details in the Dec 5 analysis right: one API key on the free
+       plan, and the request quota?
+   - Then build the adapter for the LinkedIn page, X and Instagram, with
+     images, so all seven channels work.
+3. **Video.**
+   - **Storage:** video stays out of Git. GitHub blocks files over 100 MB, and
+     every version stays in the repo's history forever. Store video in
+     Cloudflare R2 (free tier, no download fees) or use the podcast host's
+     URLs. A `media` item with a video URL works like an image item. Uploading
+     to R2 needs a script in this step, and the UI can do it in step 4.
+   - **Processing takes time.** Mastodon, Threads and Facebook process video
+     after upload, and Bluesky takes video through a separate upload service.
+     Instead of waiting inside one run, the adapter starts the upload, records
+     a `processing` status with the platform's media or container ID, and a
+     later run checks it and publishes once it's ready. Runs stay short, and
+     a slow upload doesn't block other posts.
+   - **Validation:** each channel's format, length and size limits for video
+     go in `shared/`. Collect them when building this step, not from memory.
+   - Video through Buffer depends on what step 2's analysis finds.
+4. **Nuxt UI.**
+   - GitHub login limited to our two accounts.
+   - A calendar, a composer that shows each channel's character count and
+     image count (using `shared/` limits), and a status view.
+   - Reads and writes files through the GitHub API. Image uploads are commits
+     to `media/`; video uploads go to the step 3 storage.
+   - Hosted free on Vercel or Netlify.
+
+## Risks and open questions
+
+1. **Buffer is unverified.** Everything about Buffer comes from the Dec 5
+   analysis and hasn't been checked yet. Step 2 starts with that analysis.
+   If Buffer can't publish immediately, or the free plan doesn't fit, the
+   LinkedIn page, X and Instagram need another route.
+2. **Scheduled workflows can switch off.** GitHub disables scheduled workflows
+   in public repos after 60 days with no activity. Our own commits count as
+   activity, so this only matters if we stop posting for two months. If it
+   happens, re-enable the workflow in the Actions tab.
+3. **Timing is loose.** GitHub's scheduled runs fire at most every 5 minutes
+   and are often 10–30 minutes late. That's fine for social posts, but not for
+   anything that must go out at an exact minute.
+4. **Automatic Threads token renewal.** Deferred; we'll revisit it once
+   renewing by hand gets annoying.
+5. **Where video lives.** R2 or the podcast host; decide at the start of step
+   3. R2 means one more account and secret, but works for clips the host
+   doesn't serve.
+6. **Meta and GitHub image URLs.** Unverified until step 1 (see
+   [Media](#media)).
+
+## Sources
+
+- [Buffer pricing](https://buffer.com/pricing)
+- [Buffer plan details, via SocialPilot](https://www.socialpilot.co/insights/buffer-pricing)
+- [Buffer API documentation](https://developers.buffer.com/)
+- [Buffer: creating a scheduled post](https://developers.buffer.com/examples/create-scheduled-post.html)

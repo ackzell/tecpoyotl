@@ -8,6 +8,12 @@ Guidance for AI coding agents working in this repo. Read this before making chan
 Text-plus-link posts scheduled across Bluesky, LinkedIn, Facebook, Threads, and X.
 There is no frontend beyond the Nuxt scaffold; all logic lives in Nitro server routes.
 
+> **Direction change (Dec 2026):** the project is moving to markdown posts in
+> Git, published by a GitHub Actions cron, with Buffer covering the LinkedIn
+> page, X and Instagram. See [`docs/plan.md`](docs/plan.md). The Postgres
+> backend described below is being removed: do not extend it. Port the adapter
+> layer as the plan describes.
+
 ## Stack
 
 - Nuxt 4 + Nitro — `server/api/**` are the HTTP routes, `server/utils/**` hold shared logic
