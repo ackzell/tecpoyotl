@@ -40,29 +40,53 @@ export function loadPosts(root: string): { posts: Post[]; invalid: InvalidPost[]
   return { posts, invalid }
 }
 
+export interface StatusError {
+  /** Repo-relative path, e.g. `status/ep42.json`. */
+  file: string
+  message: string
+}
+
+/** Read every `status/*.json`, collecting the broken ones instead of stopping. */
+export function readStatuses(root: string): {
+  statuses: Map<string, StatusFile>
+  errors: StatusError[]
+} {
+  const dir = join(root, 'status')
+  const statuses = new Map<string, StatusFile>()
+  const errors: StatusError[] = []
+  if (!existsSync(dir)) return { statuses, errors }
+
+  for (const name of readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
+    const file = `status/${name}`
+    let data: unknown
+    try {
+      data = JSON.parse(readFileSync(join(dir, name), 'utf8'))
+    } catch {
+      errors.push({ file, message: 'not valid JSON' })
+      continue
+    }
+    const result = statusFileSchema.safeParse(data)
+    if (!result.success) {
+      const issue = result.error.issues[0]
+      const where = issue?.path.length ? `${issue.path.join('.')}: ` : ''
+      errors.push({ file, message: `invalid: ${where}${issue?.message}` })
+      continue
+    }
+    statuses.set(name.slice(0, -5), result.data)
+  }
+  return { statuses, errors }
+}
+
 /**
  * Read every `status/*.json`. A broken status file stops the run: guessing
  * its contents could post twice.
  */
 export function loadStatuses(root: string): Map<string, StatusFile> {
-  const dir = join(root, 'status')
-  const statuses = new Map<string, StatusFile>()
-  if (!existsSync(dir)) return statuses
-
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
-    const path = join(dir, file)
-    let data: unknown
-    try {
-      data = JSON.parse(readFileSync(path, 'utf8'))
-    } catch {
-      throw new Error(`status/${file} is not valid JSON`)
-    }
-    const result = statusFileSchema.safeParse(data)
-    if (!result.success) {
-      throw new Error(`status/${file} is invalid: ${result.error.issues[0]?.message}`)
-    }
-    statuses.set(file.slice(0, -5), result.data)
-  }
+  const { statuses, errors } = readStatuses(root)
+  const first = errors[0]
+  if (first) throw new Error(`${first.file} is ${first.message}`)
   return statuses
 }
 

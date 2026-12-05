@@ -14,7 +14,8 @@
     "fmt": "vp fmt",
     "check": "vp check && vue-tsc -b --noEmit",
     "publisher": "tsx publisher/index.ts",
-    "publisher:dry": "tsx publisher/index.ts --dry-run"
+    "publisher:dry": "tsx publisher/index.ts --dry-run",
+    "validate": "tsx publisher/validate.ts"
   },
   "dependencies": {
     "@atproto/api": "^0.33.0",
@@ -32,5 +33,6 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
     "vite-plus": "^1.9.0",
     "vue-tsc": "^3.3.9"
-  }
+  },
+  "packageManager": "pnpm@11.3.0"
 }

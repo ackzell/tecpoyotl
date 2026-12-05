@@ -1,0 +1,55 @@
+# Publishes due posts and commits their status to status/.
+# GitHub runs scheduled workflows at most every 5 minutes, often late.
+name: Publish
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry run (print what is due, call no API, write nothing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# One run at a time; a queued run waits instead of cancelling one mid-publish.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The publisher runs `git pull --rebase` before pushing status.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Set git identity
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898094+github-actions[bot]@users.noreply.github.com'
+      - name: Publish
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
+        run: |
+          if [ "$DRY_RUN" = 'true' ]; then
+            pnpm publisher:dry
+          else
+            pnpm publisher
+          fi

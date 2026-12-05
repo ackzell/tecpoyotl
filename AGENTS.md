@@ -10,8 +10,9 @@ publishes them. Direct adapters cover Bluesky, Mastodon, Facebook Page and
 Threads; Buffer's API covers the LinkedIn page, X and Instagram.
 
 **The design and build order live in [`docs/plan.md`](docs/plan.md).** Read it
-first. The project is mid-migration (step 1 of the plan): the old Postgres
-backend has been removed, and the publisher is being built.
+first; its **Progress** section says what's done. Step 1 (repo format,
+publisher, the four direct adapters, both workflows) is built; step 2 is the
+Buffer adapter.
 
 ## Stack
 
@@ -35,6 +36,7 @@ override in `pnpm-workspace.yaml` and keeps its own CLI (`nuxt dev`/`build`).
 | `pnpm lint`               | `vp lint` — Oxlint only                                                                                      |
 | `pnpm typecheck`          | `vue-tsc -b --noEmit` only                                                                                   |
 | `pnpm dev` / `pnpm build` | Nuxt dev server / production build                                                                           |
+| `pnpm validate`           | Checks posts, status files, config and the Threads token expiry. Exits 1 on errors. Run by `validate.yml`    |
 | `pnpm publisher:dry`      | Publisher dry run: prints what is due, calls no API, writes nothing. Reads `.env` if present                 |
 | `pnpm publisher`          | Real publisher run: publishes due posts and commits + pushes `status/`. Normally only CI runs this           |
 
@@ -58,7 +60,8 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
   (`MAX_ATTEMPTS`), stuck `publishing` entries. `status.ts`, `config.ts`
   (`tecpoyotl.config.json`, strict: non-secret IDs only), `repo.ts` (file I/O,
   media URLs), `git.ts` (commit, `pull --rebase`, push with retries),
-  `summary.ts` (run summary markdown).
+  `summary.ts` (run summary markdown). `validate.ts` — the `pnpm validate`
+  CLI; its checks and output (annotations, summary) are in `check-repo.ts`.
 - `publisher/adapters/` — one adapter per channel implementing
   `PlatformAdapter` (`types.ts`), registered in `registry.ts`. Adapters get
   the final text, an optional card link and media URLs; they read credentials
@@ -75,14 +78,19 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
   (YAML 1.2, so `publishAt` stays a string) and the Zod schema. `channels.ts`:
   the channel list and per-channel limits. `validate.ts`: each channel's
   final text (link handling), length counting and the checks beyond the schema.
-- Coming in step 1 (see the plan): `posts/`, `status/`, `media/`,
-  `.github/workflows/`.
+- `posts/` (people write; every `*.md` there is parsed as a post, so no
+  README in it), `status/` (only the bot writes), `media/` (images, one folder
+  per post). Each holds a `.gitkeep`.
+- `.github/workflows/publish.yml` — cron every 5 minutes plus a manual run
+  with a `dry_run` input; `contents: write`, one run at a time.
+  `validate.yml` — `pnpm validate` on push, pull requests and daily. Secrets
+  reach the publisher as env vars; add any new one to `publish.yml` too.
 
 To add a channel adapter: implement `PlatformAdapter` in a new file under
 `publisher/adapters/` and add it to `registry.ts`. The channel itself must
 already be in `CHANNELS` (`shared/channels.ts`). If it reads a new secret,
 add the env var name to `SECRET_ENV_NAMES` in `publish.ts` (scrubbed from
-stored errors) and to `.env.example`.
+stored errors), to `.env.example` and to the `env` of `publish.yml`.
 
 ### Status model
 
@@ -97,12 +105,24 @@ stored errors) and to `.env.example`.
 - Never log credentials or include them in status files, errors or commits.
 - `*.bru` files (Bruno API collections) are gitignored because they can hold
   credentials.
+- **Never read or print values from `.env`.** Check variables by name and
+  length only, e.g.
+  `awk -F= '/^[A-Za-z_][A-Za-z0-9_]*=/ { n=$1; sub(/^[^=]*=/, ""); print n ": " length($0) }' .env`
+- One-off scripts that use credentials go outside the repo (a scratch dir),
+  run with `pnpm exec tsx --env-file=.env <script>.mts`, print whitelisted
+  fields only and mask every env value in their output.
+- Besides the publisher's vars, `.env` holds `FACEBOOK_USER_TOKEN`,
+  `FACEBOOK_APP_ID`/`_SECRET` and `THREADS_APP_ID`/`_SECRET`, for renewing
+  tokens by hand. They are not GitHub Secrets and the publisher doesn't read
+  them.
 
 ## Testing
 
 `pnpm test` (Vitest via Vite+) covers logic that doesn't call APIs: schema,
-due-post selection, roll-up. Never call real platform APIs from tests. The
-publisher will get a `--dry-run` mode for manual checks against real accounts.
+due-post selection, roll-up, repo checks, and adapters against `fakeFetch`.
+Never call real platform APIs from tests. For manual checks against real
+accounts use `pnpm publisher:dry`; anything that posts publicly needs the
+user's go-ahead first.
 
 ## Gotchas
 

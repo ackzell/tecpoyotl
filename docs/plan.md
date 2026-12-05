@@ -335,18 +335,26 @@ Step 1:
       `FINISHED`, publishes, reads the permalink; alt text via `alt_text`.
       Limits from Meta's docs: carousel up to 20, at most 5 links, emoji
       count as UTF-8 bytes toward 500 (all checked in `shared/`)
-- [ ] Check against real accounts with credentials: that Meta accepts
+- [x] Text post checked against the real accounts on Bluesky, Mastodon,
+      Facebook and Threads (Dec 5, through the adapters directly)
+- [ ] Check images against real accounts once the repo is public: that Meta accepts
       `raw.githubusercontent.com` image URLs. Meta fetches images itself, so
       they must already fit its limits (Facebook 4 MB; Threads 8 MB, JPEG or
       PNG only); the publisher can't shrink them as it does for Bluesky
-- [ ] **Next:** Workflows: `publish.yml` (cron) and `validate.yml` (on push)
-- [ ] Docs: README and `AGENTS.md` rewritten for the finished step 1
+- [x] Workflows: `publish.yml` (cron every 5 minutes, manual dry run) and
+      `validate.yml` (push, pull requests, daily); `pnpm validate` checks
+      posts, status files, config and the Threads token expiry
+- [x] Docs: README and `AGENTS.md` rewritten for the finished step 1
+- [ ] **Next, once the repo is pushed and the secrets are added:** a dry run
+      from the Actions tab, then the image test post above
 
 Waiting on the user:
 
 - [ ] Push the repo to a public GitHub repo
-- [ ] Credentials: Mastodon token, Meta app with Facebook Page and Threads
-      tokens
+- [x] Credentials: Mastodon token, Meta app with Facebook Page and Threads
+      tokens (in local `.env`; the Facebook Page token never expires; the
+      Threads token expires 2027-02-03). Still to add as GitHub Secrets once
+      the repo is pushed
 - [ ] Delete the local `docs/tecpoyotl-collection/` (Bruno; holds a password
       field)
 - [ ] Rotate or revoke the old `.env` secrets (LinkedIn app secret, Postgres
