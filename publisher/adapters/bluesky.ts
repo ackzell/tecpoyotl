@@ -1,8 +1,4 @@
-import type {
-  PlatformAdapter,
-  PlatformConnection,
-  PublishResult,
-} from './types'
+import type { PlatformAdapter, PlatformConnection, PublishResult } from './types'
 
 /** Handle + app password. The account DID comes from the session. */
 interface BlueskyCredentials {
@@ -25,9 +21,7 @@ interface LinkFacet {
   features: Array<{ $type: string; uri: string }>
 }
 
-async function createSession(
-  credentials: BlueskyCredentials,
-): Promise<BlueskySession> {
+async function createSession(credentials: BlueskyCredentials): Promise<BlueskySession> {
   const pds = process.env.BLUESKY_PDS ?? 'https://bsky.social'
   const res = await fetch(`${pds}/xrpc/com.atproto.server.createSession`, {
     method: 'POST',
@@ -72,9 +66,10 @@ export const blueskyAdapter: PlatformAdapter = {
       const credentials = connection.credentials as unknown as BlueskyCredentials
       const session = await createSession(credentials)
 
-      const text = post.linkUrl && !post.body.includes(post.linkUrl)
-        ? `${post.body}\n\n${post.linkUrl}`
-        : post.body
+      const text =
+        post.linkUrl && !post.body.includes(post.linkUrl)
+          ? `${post.body}\n\n${post.linkUrl}`
+          : post.body
 
       const record: Record<string, unknown> = {
         $type: POST_RECORD_TYPE,
@@ -108,7 +103,7 @@ export const blueskyAdapter: PlatformAdapter = {
         throw new Error(`Bluesky createRecord failed: ${message}`)
       }
 
-      const uri = String(data.uri ?? '')
+      const uri = typeof data.uri === 'string' ? data.uri : ''
       const rkey = uri.split('/').pop() ?? ''
       return {
         success: true,

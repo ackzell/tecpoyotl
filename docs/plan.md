@@ -10,30 +10,30 @@ remove the database and the API server.
 
 ## Decisions
 
-| Topic | Decision | Why |
-| --- | --- | --- |
-| Where posts live | One markdown file per post, in this repo | A few posts a week needs no database. Usable from github.com with no UI. Nothing to host or secure. Edit history for free. |
-| Where status lives | Separate JSON files under `status/`, written only by the bot | Bot commits never touch files people edit, so pushes don't conflict |
-| What runs the publisher | A TypeScript script on a GitHub Actions cron | No server to host. Keys live in GitHub Secrets. |
-| Personal LinkedIn profile | Dropped | The LinkedIn page goes through Buffer. Renewing LinkedIn OAuth tokens is awkward without a server. |
-| Postgres, Drizzle, API routes | Removed | Replaced by files in Git |
-| UI | Nuxt, built last (step 4) | It edits the same files through the GitHub API |
-| Repo visibility | Public | Actions minutes are free, so the cron can run every 5 minutes. Scheduled posts are visible before they go out; we accept that. |
-| Links | A preview card where the platform supports attaching one; otherwise the URL goes in the text | Cards look better than a bare URL |
-| Media | Images in steps 1–2; video is its own step (3), before the UI | Instagram needs images from the start. Video matters, but every platform handles it differently and it needs storage outside Git. |
-| Threads token | Renew it by hand for now; revisit later | Renewing it automatically needs a PAT that can write secrets |
+| Topic                         | Decision                                                                                     | Why                                                                                                                               |
+| ----------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Where posts live              | One markdown file per post, in this repo                                                     | A few posts a week needs no database. Usable from github.com with no UI. Nothing to host or secure. Edit history for free.        |
+| Where status lives            | Separate JSON files under `status/`, written only by the bot                                 | Bot commits never touch files people edit, so pushes don't conflict                                                               |
+| What runs the publisher       | A TypeScript script on a GitHub Actions cron                                                 | No server to host. Keys live in GitHub Secrets.                                                                                   |
+| Personal LinkedIn profile     | Dropped                                                                                      | The LinkedIn page goes through Buffer. Renewing LinkedIn OAuth tokens is awkward without a server.                                |
+| Postgres, Drizzle, API routes | Removed                                                                                      | Replaced by files in Git                                                                                                          |
+| UI                            | Nuxt, built last (step 4)                                                                    | It edits the same files through the GitHub API                                                                                    |
+| Repo visibility               | Public                                                                                       | Actions minutes are free, so the cron can run every 5 minutes. Scheduled posts are visible before they go out; we accept that.    |
+| Links                         | A preview card where the platform supports attaching one; otherwise the URL goes in the text | Cards look better than a bare URL                                                                                                 |
+| Media                         | Images in steps 1–2; video is its own step (3), before the UI                                | Instagram needs images from the start. Video matters, but every platform handles it differently and it needs storage outside Git. |
+| Threads token                 | Renew it by hand for now; revisit later                                                      | Renewing it automatically needs a PAT that can write secrets                                                                      |
 
 ## Channels
 
-| Channel | Runs on | Existing code |
-| --- | --- | --- |
-| Bluesky | Own adapter | Working adapter; port it to `@atproto/api` |
-| Mastodon | Own adapter | New |
-| Facebook Page | Own adapter (Graph API) | Stub; implement it |
-| Threads | Own adapter (Threads API) | Stub; implement it |
-| LinkedIn page | Buffer | Replaces the personal-profile LinkedIn adapter |
-| X | Buffer | Replaces the `x` stub |
-| Instagram | Buffer; needs at least one image | New |
+| Channel       | Runs on                          | Existing code                                  |
+| ------------- | -------------------------------- | ---------------------------------------------- |
+| Bluesky       | Own adapter                      | Working adapter; port it to `@atproto/api`     |
+| Mastodon      | Own adapter                      | New                                            |
+| Facebook Page | Own adapter (Graph API)          | Stub; implement it                             |
+| Threads       | Own adapter (Threads API)        | Stub; implement it                             |
+| LinkedIn page | Buffer                           | Replaces the personal-profile LinkedIn adapter |
+| X             | Buffer                           | Replaces the `x` stub                          |
+| Instagram     | Buffer; needs at least one image | New                                            |
 
 ## Architecture
 
@@ -87,29 +87,30 @@ media:
 text:
   x: Shorter version for X's 280 characters
 ---
+
 New episode! We talk about ...
 ```
 
-| Field | Required | Meaning |
-| --- | --- | --- |
-| `publishAt` | no | ISO time **with offset**. If it's missing, or `draft: true` is set, the post is a draft and never publishes. |
-| `channels` | yes | Which channels to post to |
-| `link` | no | Shown as a preview card or added to the text, depending on the channel (see [Links](#links)) |
-| `media` | for Instagram | List of images. Each has `src` (a file under `media/`, or an https URL) and `alt` (required). See [Media](#media). |
-| `text.<channel>` | no | Replaces the body for one channel, e.g. when the body is too long for X |
-| `draft` | no | `true` keeps the post from publishing even if it has a `publishAt` |
+| Field            | Required      | Meaning                                                                                                            |
+| ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `publishAt`      | no            | ISO time **with offset**. If it's missing, or `draft: true` is set, the post is a draft and never publishes.       |
+| `channels`       | yes           | Which channels to post to                                                                                          |
+| `link`           | no            | Shown as a preview card or added to the text, depending on the channel (see [Links](#links))                       |
+| `media`          | for Instagram | List of images. Each has `src` (a file under `media/`, or an https URL) and `alt` (required). See [Media](#media). |
+| `text.<channel>` | no            | Replaces the body for one channel, e.g. when the body is too long for X                                            |
+| `draft`          | no            | `true` keeps the post from publishing even if it has a `publishAt`                                                 |
 
 The body is published exactly as written.
 
 ### Links
 
-| Channel | How `link` is used |
-| --- | --- |
-| Bluesky | External embed card. The adapter fetches the page's Open Graph title, description and image, then uploads the image as a blob. The URL is not added to the text. |
-| Facebook Page | Sent as the post's `link` field; Facebook builds the card. The URL is not added to the text. |
-| Mastodon, Threads | Added to the text on its own line. These platforms build their own preview from the first URL in the text. |
-| LinkedIn page, X | Added to the text for now. Step 2's Buffer analysis checks whether Buffer can attach a link card instead. |
-| Instagram | Left out. Instagram captions don't make links clickable. |
+| Channel           | How `link` is used                                                                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bluesky           | External embed card. The adapter fetches the page's Open Graph title, description and image, then uploads the image as a blob. The URL is not added to the text. |
+| Facebook Page     | Sent as the post's `link` field; Facebook builds the card. The URL is not added to the text.                                                                     |
+| Mastodon, Threads | Added to the text on its own line. These platforms build their own preview from the first URL in the text.                                                       |
+| LinkedIn page, X  | Added to the text for now. Step 2's Buffer analysis checks whether Buffer can attach a link card instead.                                                        |
+| Instagram         | Left out. Instagram captions don't make links clickable.                                                                                                         |
 
 The character count includes the link only on channels that add it to the
 text. If the card fetch fails on Bluesky, the adapter adds the URL to the text
@@ -127,10 +128,10 @@ Images only for now; video is step 3.
 already have one at `raw.githubusercontent.com/<owner>/<repo>/main/<path>`,
 because the repo is public. The publisher turns repo paths into these URLs.
 
-| Channel | How the image gets there |
-| --- | --- |
-| Threads, Facebook Page, Buffer (LinkedIn page, X, Instagram) | The platform fetches it from the public URL |
-| Bluesky, Mastodon | The publisher downloads it and uploads it (Bluesky blob, Mastodon media endpoint) with its alt text |
+| Channel                                                      | How the image gets there                                                                            |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Threads, Facebook Page, Buffer (LinkedIn page, X, Instagram) | The platform fetches it from the public URL                                                         |
+| Bluesky, Mastodon                                            | The publisher downloads it and uploads it (Bluesky blob, Mastodon media endpoint) with its alt text |
 
 Notes:
 
@@ -146,12 +147,12 @@ Notes:
 
 What people do by editing files (this closes gaps in the current API):
 
-| To... | Do this |
-| --- | --- |
-| Reschedule or edit a scheduled post | Edit the file before it publishes |
-| Unschedule | Set `draft: true` or remove `publishAt` |
-| Delete | Delete the file |
-| Retry a failed channel | Delete that channel's entry from the post's status file |
+| To...                               | Do this                                                 |
+| ----------------------------------- | ------------------------------------------------------- |
+| Reschedule or edit a scheduled post | Edit the file before it publishes                       |
+| Unschedule                          | Set `draft: true` or remove `publishAt`                 |
+| Delete                              | Delete the file                                         |
+| Retry a failed channel              | Delete that channel's entry from the post's status file |
 
 ### Validation
 
@@ -208,7 +209,8 @@ Safeguards:
 - **No workflow loops.** Commits made with `GITHUB_TOKEN` don't trigger other
   workflows. The workflow needs `permissions: contents: write`.
 - **Dry runs.** `--dry-run` prints what would be published and calls no API.
-  We have no test framework, so this is the main way to check the publisher.
+  Tests can't call real APIs, so this is the main way to check the publisher
+  against real accounts.
 
 ## Secrets and config
 
@@ -231,19 +233,19 @@ the `LINKEDIN_*` variables all go away.
 
 ## What happens to the current code
 
-| Current file(s) | Fate |
-| --- | --- |
-| `server/utils/platforms/types.ts`, `registry.ts` | Keep, moved to `publisher/adapters/`. Credentials come from env and config, not a DB row. `PostToPublish` gains `media` (URL + alt per item). |
-| `server/utils/platforms/bluesky.ts` | Rewrite on `@atproto/api`, which detects links and makes them clickable |
-| `server/utils/platforms/facebook.ts`, `threads.ts` | Implement in step 1 |
-| `server/utils/publish.ts` | Port the per-channel loop, error capture and roll-up to work on files |
-| `server/utils/platforms/x.ts` | Delete; X goes through Buffer |
-| `server/utils/platforms/linkedin*.ts`, `bluesky-auth.ts` | Delete |
-| `server/api/**` (all routes) | Delete |
-| `server/db/**`, `drizzle.config.ts`, `compose.yaml`, `server/utils/crypto.ts` | Delete |
-| `drizzle-orm`, `postgres`, `drizzle-kit` dependencies | Remove |
-| `docs/tecpoyotl-collection/` (Bruno) | Delete; it tests routes that are going away, and `Register BSKY.bru` holds a password field |
-| `README.md`, `AGENTS.md`, `.env.example` | Rewrite for the new design |
+| Current file(s)                                                               | Fate                                                                                                                                          |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server/utils/platforms/types.ts`, `registry.ts`                              | Keep, moved to `publisher/adapters/`. Credentials come from env and config, not a DB row. `PostToPublish` gains `media` (URL + alt per item). |
+| `server/utils/platforms/bluesky.ts`                                           | Rewrite on `@atproto/api`, which detects links and makes them clickable                                                                       |
+| `server/utils/platforms/facebook.ts`, `threads.ts`                            | Implement in step 1                                                                                                                           |
+| `server/utils/publish.ts`                                                     | Port the per-channel loop, error capture and roll-up to work on files                                                                         |
+| `server/utils/platforms/x.ts`                                                 | Delete; X goes through Buffer                                                                                                                 |
+| `server/utils/platforms/linkedin*.ts`, `bluesky-auth.ts`                      | Delete                                                                                                                                        |
+| `server/api/**` (all routes)                                                  | Delete                                                                                                                                        |
+| `server/db/**`, `drizzle.config.ts`, `compose.yaml`, `server/utils/crypto.ts` | Delete                                                                                                                                        |
+| `drizzle-orm`, `postgres`, `drizzle-kit` dependencies                         | Remove                                                                                                                                        |
+| `docs/tecpoyotl-collection/` (Bruno)                                          | Delete; it tests routes that are going away, and `Register BSKY.bru` holds a password field                                                   |
+| `README.md`, `AGENTS.md`, `.env.example`                                      | Rewrite for the new design                                                                                                                    |
 
 ## Build order
 
@@ -251,8 +253,8 @@ the `LINKEDIN_*` variables all go away.
    - Remove the Postgres stack and the LinkedIn code.
    - Add `shared/`, `publisher/`, both workflows, and the Bluesky, Mastodon,
      Facebook and Threads adapters, with image support.
-   - Add `vitest` for the logic that doesn't call APIs: the schema, finding due
-     posts, and the roll-up.
+   - Test the logic that doesn't call APIs (the schema, finding due posts,
+     the roll-up) with Vitest, already set up through Vite+.
    - Schedule posts by editing markdown on github.com.
 2. **Buffer analysis, then the Buffer adapter.**
    - First, analyse Buffer's API against its documentation and with a real
@@ -314,8 +316,7 @@ the `LINKEDIN_*` variables all go away.
    anything that must go out at an exact minute.
 4. **Automatic Threads token renewal.** Deferred; we'll revisit it once
    renewing by hand gets annoying.
-5. **Where video lives.** R2 or the podcast host; decide at the start of step
-   3. R2 means one more account and secret, but works for clips the host
+5. **Where video lives.** R2 or the podcast host; decide at the start of step 3. R2 means one more account and secret, but works for clips the host
    doesn't serve.
 6. **Meta and GitHub image URLs.** Unverified until step 1 (see
    [Media](#media)).

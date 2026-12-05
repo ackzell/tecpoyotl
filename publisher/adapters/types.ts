@@ -28,8 +28,5 @@ export interface PublishResult {
 
 export interface PlatformAdapter {
   platform: Platform
-  publish(
-    connection: PlatformConnection,
-    post: PostToPublish,
-  ): Promise<PublishResult>
+  publish(connection: PlatformConnection, post: PostToPublish): Promise<PublishResult>
 }

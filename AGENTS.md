@@ -22,15 +22,31 @@ backend has been removed, and the publisher is being built.
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm install` | Install deps (needs `allowBuilds: { esbuild: true }` in `pnpm-workspace.yaml`) |
-| `pnpm typecheck` | `vue-tsc -b --noEmit` — the verification gate. Checks the Nuxt projects and `publisher/`. There is NO lint script. |
-| `pnpm build` | Nuxt production build |
+Tooling is [Vite+](https://viteplus.dev) (`vp`): Vitest, Oxlint and Oxfmt, all
+configured in `vite.config.ts`. Nuxt runs on the Vite+ core through the `vite`
+override in `pnpm-workspace.yaml` and keeps its own CLI (`nuxt dev`/`build`).
 
-Always run `pnpm typecheck` after making changes. It must use `-b`: the root
-`tsconfig.json` only lists project references, so without `-b` it checks
-nothing.
+| Command                   | Purpose                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `pnpm install`            | Install deps (needs `allowBuilds: { esbuild: true }` in `pnpm-workspace.yaml`)                               |
+| `pnpm check`              | **The verification gate.** `vp check` (format, lint, type check) then `vue-tsc -b --noEmit` (Vue/Nuxt types) |
+| `pnpm test`               | `vp test` — Vitest, runs once. Tests are `*.test.ts` next to the code.                                       |
+| `pnpm fmt`                | `vp fmt` — format everything (no semicolons, single quotes)                                                  |
+| `pnpm lint`               | `vp lint` — Oxlint only                                                                                      |
+| `pnpm typecheck`          | `vue-tsc -b --noEmit` only                                                                                   |
+| `pnpm dev` / `pnpm build` | Nuxt dev server / production build                                                                           |
+
+Always run `pnpm check` and `pnpm test` after making changes (`pnpm build` too
+if Nuxt code changed). Run `pnpm fmt` before committing.
+
+- Import test APIs from `vite-plus/test`, never from `vitest`.
+- `vue-tsc` must keep `-b`: the root `tsconfig.json` only lists project
+  references, so without `-b` it checks nothing.
+- `vp dev` / `vp build` start plain Vite and do NOT run Nuxt; use `pnpm dev` /
+  `pnpm build` (or `vp run dev`).
+- After changing overrides in `pnpm-workspace.yaml`, run
+  `pnpm install --config.optimistic-repeat-install=false`; a plain install
+  reports "Already up to date" and skips them.
 
 ## Layout
 
@@ -63,9 +79,9 @@ To add a channel: implement `PlatformAdapter` in a new file under
 
 ## Testing
 
-No test framework yet; the plan adds `vitest` in step 1 for the schema,
-due-post selection and roll-up. The publisher will get a `--dry-run` mode for
-manual checks.
+`pnpm test` (Vitest via Vite+) covers logic that doesn't call APIs: schema,
+due-post selection, roll-up. Never call real platform APIs from tests. The
+publisher will get a `--dry-run` mode for manual checks against real accounts.
 
 ## Gotchas
 
