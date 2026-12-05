@@ -10,7 +10,17 @@ GitHub Actions cron publishes them when they're due.
 
 **Status:** steps 1–3 of [`docs/plan.md`](docs/plan.md) are built: all
 seven channels publish text, images and video from `posts/`. A web UI comes
-next. The plan has the full design.
+next (step 4).
+
+**New here?** Start with [`docs/onboarding.md`](docs/onboarding.md): what to
+read, in which order, and how to try things safely.
+
+| Doc                                        | For                                                           |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| This README                                | Scheduling posts and running the project                      |
+| [`docs/onboarding.md`](docs/onboarding.md) | Joining the project: reading order, first steps, the rules    |
+| [`AGENTS.md`](AGENTS.md)                   | Code layout, commands, conventions (for people and AI agents) |
+| [`docs/plan.md`](docs/plan.md)             | Why it's built this way, what's done, what's next             |
 
 ## Scheduling a post
 
@@ -100,10 +110,12 @@ out without posting, run the workflow by hand with **Dry run** checked.
    minutes depend on it).
 2. Add the GitHub Secrets (Settings → Secrets and variables → Actions):
    `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`, `MASTODON_TOKEN`,
-   `FACEBOOK_PAGE_TOKEN`, `THREADS_TOKEN`. See `.env.example` for where each
-   comes from.
-3. Non-secret IDs go in `tecpoyotl.config.json` (Mastodon instance, Facebook
-   Page ID, Threads user ID). It's public: never put a token in it.
+   `FACEBOOK_PAGE_TOKEN`, `THREADS_TOKEN`, `BUFFER_API_KEY`. See
+   `.env.example` for where each comes from.
+3. Non-secret IDs go in `tecpoyotl.config.json`: the branch, the Mastodon
+   instance URL, the Facebook Page ID, the Threads user ID and token expiry
+   date, and the Buffer channel IDs for LinkedIn, X and Instagram. It's
+   public: never put a token in it.
 
 **Renewing the Threads token:** it lasts about 60 days. After renewing it,
 update the `THREADS_TOKEN` secret and set `threads.tokenExpires` in
@@ -123,7 +135,11 @@ pnpm validate         # check posts, status files and config
 pnpm publisher:dry    # what is due right now; calls no API, writes nothing
 ```
 
-`pnpm publisher` is the real run (it publishes, commits and pushes); normally
-only CI runs it. For local runs copy `.env.example` to `.env` and fill it in.
+Needs Node and [pnpm](https://pnpm.io/installation). Node is pinned in
+`.node-version` (Vite+, fnm or mise pick it up; CI reads it too) and pnpm in
+`package.json`. `pnpm publisher:dry` needs no credentials. `pnpm publisher`
+is the real run (it posts publicly, commits and pushes): only CI runs it.
+For local runs against real accounts, copy `.env.example` to `.env` and fill
+it in.
 Credentials are never committed: the repo is public. See
 [`AGENTS.md`](AGENTS.md) for the code layout.

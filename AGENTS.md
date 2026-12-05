@@ -13,13 +13,16 @@ Threads; Buffer's API covers the LinkedIn page, X and Instagram.
 first; its **Progress** section says what's done. Step 1 (repo format,
 publisher, the four direct adapters, both workflows), step 2 (the Buffer
 adapter) and step 3 (video from https URLs) are built; step 4 is the UI.
+New people start at [`docs/onboarding.md`](docs/onboarding.md); keep it in
+step with the README and the plan when either changes.
 
 ## Stack
 
 - Publisher: TypeScript under `publisher/`, run with Node (`tsx`) in GitHub Actions
 - Nuxt 4 scaffold kept for the UI (step 4 of the plan); UnoCSS for styling then
 - Zod for validation (`shared/`, shared by publisher and UI)
-- TypeScript strict; pnpm package manager
+- TypeScript strict; pnpm package manager (version in `packageManager`)
+- Node pinned in `.node-version` (Vite+ uses it locally; both workflows read it)
 
 ## Commands
 

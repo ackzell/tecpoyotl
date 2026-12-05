@@ -1,12 +1,18 @@
-# Tecpoyotl: merged plan
+# Tecpoyotl: plan
 
-Dec 5, 2026
+Started Dec 5, 2026. Steps 1–3 are built; step 4 (the UI) is next.
 
-This merges the podcast social scheduling plan (Dec 5, 2026) with the backend
-already in this repo (commit `0d37268`). The plan's architecture wins: posts
-live as markdown files in Git and a GitHub Actions cron publishes them. From
-the existing code we keep the adapter layer and the publishing logic, and we
-remove the database and the API server.
+Posts live as markdown files in Git and a GitHub Actions cron publishes them.
+There is no database and no server.
+
+**Reading guide.** For the big picture read [Decisions](#decisions),
+[Architecture](#architecture), [Build order](#build-order) and
+[Progress](#progress). The sections in between ([Post format](#post-format),
+[Buffer findings](#buffer-findings-dec-5), [Video](#video-step-3),
+[Status files](#status-files-and-publishing)) are reference: look things up
+there when you work on that part. [History](#history-the-old-backend) at the
+end records how this repo moved off an older Postgres backend; none of that
+code exists any more.
 
 ## Decisions
 
@@ -25,15 +31,15 @@ remove the database and the API server.
 
 ## Channels
 
-| Channel       | Runs on                          | Existing code                                  |
-| ------------- | -------------------------------- | ---------------------------------------------- |
-| Bluesky       | Own adapter                      | Working adapter; port it to `@atproto/api`     |
-| Mastodon      | Own adapter                      | New                                            |
-| Facebook Page | Own adapter (Graph API)          | Stub; implement it                             |
-| Threads       | Own adapter (Threads API)        | Stub; implement it                             |
-| LinkedIn page | Buffer                           | Replaces the personal-profile LinkedIn adapter |
-| X             | Buffer                           | Replaces the `x` stub                          |
-| Instagram     | Buffer; needs at least one image | New                                            |
+| Channel       | Runs on                           | Code                                        |
+| ------------- | --------------------------------- | ------------------------------------------- |
+| Bluesky       | Own adapter (`@atproto/api`)      | `publisher/adapters/bluesky.ts`             |
+| Mastodon      | Own adapter (REST)                | `publisher/adapters/mastodon.ts`            |
+| Facebook Page | Own adapter (Graph API)           | `publisher/adapters/facebook.ts`, `meta.ts` |
+| Threads       | Own adapter (Threads API)         | `publisher/adapters/threads.ts`, `meta.ts`  |
+| LinkedIn page | Buffer                            | `publisher/adapters/buffer.ts`              |
+| X             | Buffer                            | `publisher/adapters/buffer.ts`              |
+| Instagram     | Buffer; needs an image or a video | `publisher/adapters/buffer.ts`              |
 
 ## Architecture
 
@@ -91,14 +97,14 @@ text:
 New episode! We talk about ...
 ```
 
-| Field            | Required      | Meaning                                                                                                            |
-| ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `publishAt`      | no            | ISO time **with offset**. If it's missing, or `draft: true` is set, the post is a draft and never publishes.       |
-| `channels`       | yes           | Which channels to post to                                                                                          |
-| `link`           | no            | Shown as a preview card or added to the text, depending on the channel (see [Links](#links))                       |
-| `media`          | for Instagram | List of images. Each has `src` (a file under `media/`, or an https URL) and `alt` (required). See [Media](#media). |
-| `text.<channel>` | no            | Replaces the body for one channel, e.g. when the body is too long for X                                            |
-| `draft`          | no            | `true` keeps the post from publishing even if it has a `publishAt`                                                 |
+| Field            | Required      | Meaning                                                                                                                                                                      |
+| ---------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `publishAt`      | no            | ISO time **with offset**. If it's missing, or `draft: true` is set, the post is a draft and never publishes.                                                                 |
+| `channels`       | yes           | Which channels to post to                                                                                                                                                    |
+| `link`           | no            | Shown as a preview card or added to the text, depending on the channel (see [Links](#links))                                                                                 |
+| `media`          | for Instagram | Images, or one video. Each item has `src` (a file under `media/`, or an https URL), `alt` (required) and an optional `type`. See [Media](#media) and [Video](#video-step-3). |
+| `text.<channel>` | no            | Replaces the body for one channel, e.g. when the body is too long for X                                                                                                      |
+| `draft`          | no            | `true` keeps the post from publishing even if it has a `publishAt`                                                                                                           |
 
 The body is published exactly as written.
 
@@ -293,25 +299,6 @@ summary when expiry is 7 days away or less, and the validate workflow fails
 once the date has passed. That way an expired token shows up as a red check,
 not as silently missed posts.
 
-`ENCRYPTION_KEY`, `DATABASE_URL`, `CRON_SECRET`, the `POSTGRES_*` variables and
-the `LINKEDIN_*` variables all go away.
-
-## What happens to the current code
-
-| Current file(s)                                                               | Fate                                                                                                                                          |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server/utils/platforms/types.ts`, `registry.ts`                              | Keep, moved to `publisher/adapters/`. Credentials come from env and config, not a DB row. `PostToPublish` gains `media` (URL + alt per item). |
-| `server/utils/platforms/bluesky.ts`                                           | Rewrite on `@atproto/api`, which detects links and makes them clickable                                                                       |
-| `server/utils/platforms/facebook.ts`, `threads.ts`                            | Implement in step 1                                                                                                                           |
-| `server/utils/publish.ts`                                                     | Port the per-channel loop, error capture and roll-up to work on files                                                                         |
-| `server/utils/platforms/x.ts`                                                 | Delete; X goes through Buffer                                                                                                                 |
-| `server/utils/platforms/linkedin*.ts`, `bluesky-auth.ts`                      | Delete                                                                                                                                        |
-| `server/api/**` (all routes)                                                  | Delete                                                                                                                                        |
-| `server/db/**`, `drizzle.config.ts`, `compose.yaml`, `server/utils/crypto.ts` | Delete                                                                                                                                        |
-| `drizzle-orm`, `postgres`, `drizzle-kit` dependencies                         | Remove                                                                                                                                        |
-| `docs/tecpoyotl-collection/` (Bruno)                                          | Delete; it tests routes that are going away, and `Register BSKY.bru` holds a password field                                                   |
-| `README.md`, `AGENTS.md`, `.env.example`                                      | Rewrite for the new design                                                                                                                    |
-
 ## Build order
 
 1. **Clean up, then build the repo format and the publisher (no UI).**
@@ -344,10 +331,10 @@ the `LINKEDIN_*` variables all go away.
      images, so all seven channels work.
 3. **Video.**
    - **Storage:** video stays out of Git. GitHub blocks files over 100 MB, and
-     every version stays in the repo's history forever. Store video in
-     Cloudflare R2 (free tier, no download fees) or use the podcast host's
-     URLs. A `media` item with a video URL works like an image item. Uploading
-     to R2 needs a script in this step, and the UI can do it in step 4.
+     every version stays in the repo's history forever. Decided: any https
+     URL (the podcast host's, or any public file). A `media` item with a
+     video URL works like an image item. An R2 upload script is optional; the
+     UI can upload in step 4.
    - **Processing takes time.** Mastodon, Threads and Facebook process video
      after upload, and Bluesky takes video through a separate upload service.
      Instead of waiting inside one run, the adapter starts the upload, records
@@ -492,3 +479,27 @@ Waiting on the user:
 - [Buffer plan details, via SocialPilot](https://www.socialpilot.co/insights/buffer-pricing)
 - [Buffer API documentation](https://developers.buffer.com/)
 - [Buffer: creating a scheduled post](https://developers.buffer.com/examples/create-scheduled-post.html)
+
+## History: the old backend
+
+Before Dec 5, 2026 this repo was a Nuxt app with Postgres (Drizzle), API
+routes and a personal-LinkedIn adapter (up to commit `0d37268`). This plan
+replaced it with files in Git and a cron. The table records what happened to
+each part; all of it is done, and none of these files exist now.
+
+| Old file(s)                                                                   | Fate                                                                                                                                          |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server/utils/platforms/types.ts`, `registry.ts`                              | Keep, moved to `publisher/adapters/`. Credentials come from env and config, not a DB row. `PostToPublish` gains `media` (URL + alt per item). |
+| `server/utils/platforms/bluesky.ts`                                           | Rewrite on `@atproto/api`, which detects links and makes them clickable                                                                       |
+| `server/utils/platforms/facebook.ts`, `threads.ts`                            | Implement in step 1                                                                                                                           |
+| `server/utils/publish.ts`                                                     | Port the per-channel loop, error capture and roll-up to work on files                                                                         |
+| `server/utils/platforms/x.ts`                                                 | Delete; X goes through Buffer                                                                                                                 |
+| `server/utils/platforms/linkedin*.ts`, `bluesky-auth.ts`                      | Delete                                                                                                                                        |
+| `server/api/**` (all routes)                                                  | Delete                                                                                                                                        |
+| `server/db/**`, `drizzle.config.ts`, `compose.yaml`, `server/utils/crypto.ts` | Delete                                                                                                                                        |
+| `drizzle-orm`, `postgres`, `drizzle-kit` dependencies                         | Remove                                                                                                                                        |
+| `docs/tecpoyotl-collection/` (Bruno)                                          | Delete; it tests routes that are going away, and `Register BSKY.bru` holds a password field                                                   |
+| `README.md`, `AGENTS.md`, `.env.example`                                      | Rewrite for the new design                                                                                                                    |
+
+The old variables `ENCRYPTION_KEY`, `DATABASE_URL`, `CRON_SECRET`,
+`POSTGRES_*` and `LINKEDIN_*` went away with it.
