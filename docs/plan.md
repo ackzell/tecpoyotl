@@ -314,8 +314,10 @@ Step 1:
 - [x] Typecheck fixed (it checked nothing before; now `vue-tsc -b`)
 - [x] Vite+ set up: `pnpm check`, `pnpm test`, `pnpm fmt`; Nuxt runs on the
       Vite+ core
-- [ ] **Next:** `shared/` post schema (Zod) and per-channel limits, with tests
-- [ ] Publisher: read `posts/` and `status/`, find due posts, claim, publish,
+- [x] `shared/` post schema (Zod) and per-channel limits, with tests.
+      Image limits for Instagram, Threads, Facebook and LinkedIn are
+      placeholders (10, 10, 10, 9) until confirmed when building adapters.
+- [ ] **Next:** Publisher: read `posts/` and `status/`, find due posts, claim, publish,
       write status, `--dry-run`
 - [ ] Adapters: Bluesky on `@atproto/api` (link card, images), Mastodon,
       Facebook Page, Threads

@@ -1,0 +1,91 @@
+import { CHANNEL_LIMITS, type Channel, type ChannelLimits } from './channels'
+import type { Post } from './post'
+
+/** Where `link` ends up on a channel, for this post. */
+export function linkPlacement(post: Post, channel: Channel): 'card' | 'text' | 'none' {
+  if (!post.link) return 'none'
+  const mode = CHANNEL_LIMITS[channel].link
+  // A post with media never gets a card: the link goes into the text instead.
+  if (mode === 'card' && post.media.length > 0) return 'text'
+  return mode
+}
+
+/**
+ * The text a channel publishes: its override or the body, plus the link on
+ * its own line where the channel adds it to the text.
+ */
+export function channelText(post: Post, channel: Channel): string {
+  const text = post.text[channel] ?? post.body
+  if (post.link && linkPlacement(post, channel) === 'text') {
+    return text ? `${text}\n\n${post.link}` : post.link
+  }
+  return text
+}
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+const URL_PATTERN = /https?:\/\/\S+/g
+
+function graphemes(text: string): number {
+  let n = 0
+  for (const _ of segmenter.segment(text)) n++
+  return n
+}
+
+/**
+ * Length of a text as a channel counts it: graphemes, with each URL counted
+ * as `urlLength` where the channel shortens links. Right for Spanish and
+ * English (accented letters, ñ, ¿ and ¡ count as one, even when decomposed).
+ * X weighs some scripts (e.g. CJK) double; we don't post in those, so that
+ * is not modelled.
+ */
+export function textLength(text: string, limits: Pick<ChannelLimits, 'urlLength'>): number {
+  if (limits.urlLength === undefined) return graphemes(text)
+  const urls = text.match(URL_PATTERN) ?? []
+  const rest = text.replace(URL_PATTERN, '')
+  return graphemes(rest) + urls.length * limits.urlLength
+}
+
+export interface ValidateOptions {
+  /** Whether a repo path (e.g. `media/2026-12-12-ep42/guest.jpg`) exists. */
+  fileExists?: (path: string) => boolean
+}
+
+/**
+ * Checks beyond the schema: each channel's text length and image count,
+ * Instagram's media requirement, and that repo media files exist.
+ * Returns a list of errors; empty means the post is valid.
+ */
+export function validatePost(post: Post, options: ValidateOptions = {}): string[] {
+  const errors: string[] = []
+
+  for (const channel of post.channels) {
+    const limits = CHANNEL_LIMITS[channel]
+    const text = channelText(post, channel)
+
+    if (!text.trim() && post.media.length === 0) {
+      errors.push(`${channel}: nothing to post (no text and no media)`)
+    }
+    if (limits.maxLength !== null) {
+      const length = textLength(text, limits)
+      if (length > limits.maxLength) {
+        errors.push(`${channel}: text is ${length} characters, the limit is ${limits.maxLength}`)
+      }
+    }
+    if (limits.requiresMedia && post.media.length === 0) {
+      errors.push(`${channel}: needs at least one image`)
+    }
+    if (post.media.length > limits.maxImages) {
+      errors.push(`${channel}: ${post.media.length} images, the limit is ${limits.maxImages}`)
+    }
+  }
+
+  if (options.fileExists) {
+    for (const item of post.media) {
+      if (item.src.startsWith('media/') && !options.fileExists(item.src)) {
+        errors.push(`media: ${item.src} does not exist`)
+      }
+    }
+  }
+
+  return errors
+}

@@ -57,7 +57,11 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
 - `publisher/rollup.ts` — computes a post's overall state from its per-channel
   states.
 - `publisher/tsconfig.json` — Node-only TS project, referenced from the root.
-- Coming in step 1 (see the plan): `posts/`, `status/`, `media/`, `shared/`,
+- `shared/` — used by the publisher and the UI. `post.ts`: post file parsing
+  (YAML 1.2, so `publishAt` stays a string) and the Zod schema. `channels.ts`:
+  the channel list and per-channel limits. `validate.ts`: each channel's
+  final text (link handling), length counting and the checks beyond the schema.
+- Coming in step 1 (see the plan): `posts/`, `status/`, `media/`,
   `publisher/index.ts`, `.github/workflows/`.
 
 To add a channel: implement `PlatformAdapter` in a new file under
