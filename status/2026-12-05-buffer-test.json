@@ -1,14 +1,17 @@
 {
   "linkedin": {
-    "state": "publishing",
-    "at": "2026-12-05T19:28:32.682Z"
+    "state": "success",
+    "at": "2026-12-05T19:29:00.115Z",
+    "url": "https://www.linkedin.com/feed/update/urn:li:share:7535062671012827136"
   },
   "x": {
-    "state": "publishing",
-    "at": "2026-12-05T19:28:32.682Z"
+    "state": "success",
+    "at": "2026-12-05T19:29:01.438Z",
+    "url": "https://twitter.com/mytypeofradio/status/2129297004681449748"
   },
   "instagram": {
-    "state": "publishing",
-    "at": "2026-12-05T19:28:32.682Z"
+    "state": "success",
+    "at": "2026-12-05T19:29:16.819Z",
+    "url": "https://www.instagram.com/p/DglCCjaD-Cj/"
   }
 }
