@@ -440,13 +440,14 @@ Step 3:
       only, one video and nothing else
 - [x] `processing` state, `resume` on adapters, one-hour timeout
 - [x] Video in all five adapters, with tests against `fakeFetch`
-- [ ] Video post checked end to end through GitHub Actions on all seven
-      channels. Not yet verified against the real APIs: Facebook's `status`
-      and `permalink_url` fields on a video, `alt_text` on a Threads video
-      container, Buffer taking `video: { url }` directly (its docs also
-      describe uploading first and passing an asset `id`), and the Bluesky
-      upload flow (the docs site returned nothing; built from the
-      `@atproto/api` lexicons)
+- [x] Video post checked end to end through GitHub Actions on all seven
+      channels (Dec 5): a 42 s, 720×720 H.264/AAC mp4 from a Google Drive
+      direct-download URL (`type: video`, since the URL has no extension).
+      All seven finished within the first run (about 2.5 minutes), none
+      needed `processing`. This confirmed what the docs left open: Facebook's
+      `status` and `permalink_url` on a video (it becomes a Reel), `alt_text`
+      on a Threads video container, Buffer taking `video: { url }` directly,
+      and the Bluesky upload through `video.bsky.app`
 - [ ] Optional: R2 upload script for local video files
 
 Waiting on the user:
@@ -471,15 +472,18 @@ Waiting on the user:
    in public repos after 60 days with no activity. Our own commits count as
    activity, so this only matters if we stop posting for two months. If it
    happens, re-enable the workflow in the Actions tab.
-3. **Timing is loose.** GitHub's scheduled runs fire at most every 5 minutes
+3. **The cron hadn't fired by Dec 5.** Every publish run so far was started by
+   hand; GitHub can take a while to start a new repo's schedule. If it still
+   doesn't run, push a change to `publish.yml` to re-register it.
+4. **Timing is loose.** GitHub's scheduled runs fire at most every 5 minutes
    and are often 10–30 minutes late. That's fine for social posts, but not for
    anything that must go out at an exact minute.
-4. **Automatic Threads token renewal.** Deferred; we'll revisit it once
+5. **Automatic Threads token renewal.** Deferred; we'll revisit it once
    renewing by hand gets annoying.
-5. **Where video lives.** Decided Dec 5: any https URL. Local clips need
+6. **Where video lives.** Decided Dec 5: any https URL. Local clips need
    somewhere public first; an R2 script can be added if the podcast host's
    URLs aren't enough.
-6. **Meta and GitHub image URLs.** Verified Dec 5: Facebook and Threads
+7. **Meta and GitHub image URLs.** Verified Dec 5: Facebook and Threads
    accept them.
 
 ## Sources
