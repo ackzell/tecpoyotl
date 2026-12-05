@@ -123,7 +123,7 @@ not both, and Facebook and Mastodon behave the same way in practice.
 
 ### Media
 
-Images only for now; video is step 3.
+Images, or one video (step 3; see [Video](#video-step-3)).
 
 **Every media item ends up as a public URL.** Files committed under `media/`
 already have one at `raw.githubusercontent.com/<owner>/<repo>/main/<path>`,
@@ -194,6 +194,48 @@ without posting.
 | Errors and rate limits    | Typed errors come back as HTTP 200 inside `data`. Others come as a top-level `errors` array with `extensions.code` (`UNAUTHORIZED`, `RATE_LIMIT_EXCEEDED`, ...), sometimes with HTTP 401 or 429 and `Retry-After`. Limits per account: 150 requests per 15 minutes, 600 a day, 1,000 per channel per 30 days (3,000 for our three). A 429 doesn't count. Schema introspection didn't count in our tests.                         |
 | Dec 5 analysis            | Right: one key on the free plan, 3,000 requests a month. One post costs 1 `createPost` plus a few status reads per channel (every 5 s until `sent`), so a few posts a week is far under the quota.                                                                                                                                                                                                                               |
 
+## Video (step 3)
+
+**Storage: any https URL** (decided Dec 5). A media item with a video URL works
+like an image item; the platforms fetch it, or the publisher downloads and
+uploads it (Bluesky, Mastodon). A video on someone's laptop has to be uploaded
+somewhere public first: neither GitHub's runners nor the platforms can reach
+`localhost`. An R2 upload script (or the UI's upload in step 4) can come later
+without changing the format.
+
+Rules:
+
+- A media item is a video if its URL ends in `.mp4`, `.mov`, `.m4v` or `.webm`,
+  or if it sets `type: video`.
+- Videos must be https URLs, never files under `media/`.
+- A post with a video holds only that video. This is the one case every
+  channel handles the same way (Mastodon and Bluesky take one video and nothing
+  else; Threads could mix it into a carousel, but we don't).
+- Alt text is still required. Bluesky, Mastodon and Threads take it; Facebook
+  and Buffer have no field for it.
+- Like images, a video post never gets a link card.
+
+| Channel  | How                                                                                                                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bluesky  | Download (300 MB max, mp4 only), service token from our PDS (`aud: did:web:<pds host>`, `lxm: com.atproto.repo.uploadBlob`), upload to `video.bsky.app`, poll the job, post an `app.bsky.embed.video` |
+| Mastodon | Download (99 MB on mastodon.online), upload to `/api/v2/media` (202), poll `/api/v1/media/:id` until 200, post                                                                                        |
+| Facebook | `POST /{page}/videos` with `file_url` and `description`; poll `GET /{video}?fields=status,permalink_url` until `video_status: ready` and the publishing phase is complete                             |
+| Threads  | `VIDEO` container with `video_url` and `alt_text`; poll its status until `FINISHED`, then `threads_publish`. `PUBLISHED` on resume fails without retry                                                |
+| Buffer   | `assets: [{ video: { url } }]`; Instagram gets `type: reel`. The post is read until `sent` as before                                                                                                  |
+
+Each adapter waits about a minute. A video still processing then becomes
+`processing` with the platform's ID (Bluesky job, Mastodon media, Facebook
+video, Threads container, Buffer post), and each later run checks it once.
+Past an hour (`PROCESSING_TIMEOUT_MS`) the channel fails without retries. A
+failure while processing is retried from scratch (nothing was posted), except
+on Buffer, where the post already exists: there a status that can't be read
+stays `processing` and an `error` is final.
+
+Limits per channel are in `shared/channels.ts` with their sources. Only the
+publisher checks size, and only where it downloads (Bluesky, Mastodon).
+Duration isn't checked (that needs the file); the platform rejects what's
+too long.
+
 ## Status files and publishing
 
 `status/2026-12-12-ep42.json`:
@@ -206,9 +248,10 @@ without posting.
 }
 ```
 
-If a channel has no entry, it's pending. Step 3 adds a `processing` state for
-video still being processed by the platform; it stores the platform's media
-or container ID so a later run can finish the post. The post's overall state (scheduled /
+If a channel has no entry, it's pending. `processing` (step 3) means the
+platform is still processing a video; the entry stores the platform's IDs
+(`processing`) and when it started (`since`), so a later run can finish the
+post. The post's overall state (scheduled /
 publishing / done / failed) is computed from these entries using the roll-up
 logic in the current `publish.ts`. It is not stored.
 
@@ -386,6 +429,26 @@ Step 2:
       needed (LinkedIn and X within 2 s, Instagram about 15 s), and
       `externalLink` comes back on all three
 
+Step 3:
+
+- [x] Storage decided: any https URL (no R2 for now)
+- [x] Video limits collected from the docs into `shared/channels.ts`
+      (Bluesky lexicon and Aug 2026 announcement, mastodon.online's
+      `/api/v2/instance`, Threads API docs, X API docs, Meta IG reference,
+      Buffer docs). Facebook and LinkedIn publish no figures we could find
+- [x] Schema: `media[].type`, video detection by extension; validation: https
+      only, one video and nothing else
+- [x] `processing` state, `resume` on adapters, one-hour timeout
+- [x] Video in all five adapters, with tests against `fakeFetch`
+- [ ] Video post checked end to end through GitHub Actions on all seven
+      channels. Not yet verified against the real APIs: Facebook's `status`
+      and `permalink_url` fields on a video, `alt_text` on a Threads video
+      container, Buffer taking `video: { url }` directly (its docs also
+      describe uploading first and passing an asset `id`), and the Bluesky
+      upload flow (the docs site returned nothing; built from the
+      `@atproto/api` lexicons)
+- [ ] Optional: R2 upload script for local video files
+
 Waiting on the user:
 
 - [x] Push the repo to a public GitHub repo
@@ -413,8 +476,9 @@ Waiting on the user:
    anything that must go out at an exact minute.
 4. **Automatic Threads token renewal.** Deferred; we'll revisit it once
    renewing by hand gets annoying.
-5. **Where video lives.** R2 or the podcast host; decide at the start of step 3. R2 means one more account and secret, but works for clips the host
-   doesn't serve.
+5. **Where video lives.** Decided Dec 5: any https URL. Local clips need
+   somewhere public first; an R2 script can be added if the podcast host's
+   URLs aren't enough.
 6. **Meta and GitHub image URLs.** Verified Dec 5: Facebook and Threads
    accept them.
 

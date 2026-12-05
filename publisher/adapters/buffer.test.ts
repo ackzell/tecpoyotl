@@ -4,7 +4,11 @@ import { BUFFER_API, bufferAdapter, timing } from './buffer'
 import { fakeFetch, json, type Recorded } from './fake-fetch'
 import { FinalError, type PublishContext } from './types'
 
-const img = (n: number) => ({ url: `https://raw.example/media/ep42/${n}.jpg`, alt: `Alt ${n}` })
+const img = (n: number) => ({
+  url: `https://raw.example/media/ep42/${n}.jpg`,
+  alt: `Alt ${n}`,
+  type: 'image' as const,
+})
 
 beforeAll(() => {
   timing.sleep = async () => {}
@@ -139,7 +143,7 @@ describe('bufferAdapter', () => {
     ).rejects.toThrow(new FinalError('Buffer post p1 failed: Duplicate post'))
   })
 
-  it('gives up without retries when the post stays sending', async () => {
+  it('leaves a post still sending to a later run, which reads it once', async () => {
     const { fetch } = fakeFetch({
       [`POST ${BUFFER_API}`]: async (req) => {
         const { query } = (await req.json()) as { query: string }
@@ -150,11 +154,48 @@ describe('bufferAdapter', () => {
         })
       },
     })
-    const error = await bufferAdapter('x')
-      .publish({ id: 'ep42', text: 'Hi', media: [] }, context(fetch))
-      .catch((e: unknown) => e)
-    expect(error).toBeInstanceOf(FinalError)
-    expect((error as Error).message).toContain('still sending; check Buffer before retrying')
+    const result = await bufferAdapter('x').publish(
+      { id: 'ep42', text: 'Hi', media: [] },
+      context(fetch),
+    )
+    expect(result).toEqual({ processing: { postId: 'p1' } })
+
+    const later = buffer(success('sent'), [{ status: 'sent', externalLink: 'https://x.com/s/2' }])
+    const resumed = await bufferAdapter('x').resume!(
+      { id: 'ep42', text: 'Hi', media: [] },
+      { postId: 'p1' },
+      context(later.fetch),
+    )
+    expect(resumed).toEqual({ url: 'https://x.com/s/2' })
+    expect(later.calls).toHaveLength(1)
+    expect((await body(later.calls[0]!)).query).not.toContain('createPost')
+  })
+
+  it('never posts again when the status read fails after createPost', async () => {
+    const { fetch } = fakeFetch({
+      [`POST ${BUFFER_API}`]: async (req) => {
+        const { query } = (await req.json()) as { query: string }
+        if (query.includes('createPost')) return json({ data: { createPost: success('sending') } })
+        return json({ errors: [{ message: 'down' }] }, 500)
+      },
+    })
+    const result = await bufferAdapter('x').publish(
+      { id: 'ep42', text: 'Hi', media: [] },
+      context(fetch),
+    )
+    expect(result).toEqual({ processing: { postId: 'p1' } })
+  })
+
+  it('sends a video as a video asset, and as a Reel on Instagram', async () => {
+    const video = { url: 'https://cdn.example/clip.mp4', alt: 'Clip', type: 'video' as const }
+    const { fetch, calls } = buffer(success('sent', 'https://instagram.com/reel/1'))
+    await bufferAdapter('instagram').publish(
+      { id: 'ep42', text: 'Clip', media: [video] },
+      context(fetch),
+    )
+    const { input } = (await body(calls[0]!)).variables
+    expect(input.assets).toEqual([{ video: { url: 'https://cdn.example/clip.mp4' } }])
+    expect(input.metadata).toEqual({ instagram: { type: 'reel', shouldShareToFeed: true } })
   })
 
   it('needs the channel ID in config', async () => {

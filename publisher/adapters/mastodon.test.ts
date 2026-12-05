@@ -56,7 +56,11 @@ describe('mastodonAdapter', () => {
       [`POST ${base}/api/v1/statuses`]: () => json({ url: `${base}/@show/2` }),
     })
     await mastodonAdapter.publish(
-      { id: 'ep42', text: 'Hi', media: [{ url: imageUrl, alt: 'Guest at the mic' }] },
+      {
+        id: 'ep42',
+        text: 'Hi',
+        media: [{ url: imageUrl, alt: 'Guest at the mic', type: 'image' }],
+      },
       context(fetch),
     )
     expect(polls).toBe(2)
@@ -74,7 +78,7 @@ describe('mastodonAdapter', () => {
     })
     await expect(
       mastodonAdapter.publish(
-        { id: 'ep42', text: 'Hi', media: [{ url: imageUrl, alt: 'x' }] },
+        { id: 'ep42', text: 'Hi', media: [{ url: imageUrl, alt: 'x', type: 'image' }] },
         context(fetch),
       ),
     ).rejects.toThrow('Mastodon image 1: Mastodon /api/v2/media failed (422): File is too large')
@@ -89,5 +93,51 @@ describe('mastodonAdapter', () => {
     await expect(mastodonAdapter.publish(post, { ...context(fetch), env: {} })).rejects.toThrow(
       'MASTODON_TOKEN is not set',
     )
+  })
+
+  it('uploads a video and posts it once processed', async () => {
+    const videoUrl = 'https://cdn.example/clip.mov'
+    let polls = 0
+    const { fetch, calls } = fakeFetch({
+      [`GET ${videoUrl}`]: () => bytes(new Uint8Array([1, 2]), 'application/octet-stream'),
+      [`POST ${base}/api/v2/media`]: () => json({ id: 'v1', url: null }, 202),
+      [`GET ${base}/api/v1/media/v1`]: () =>
+        ++polls < 2 ? json({ id: 'v1', url: null }, 206) : json({ id: 'v1', url: 'https://f/v' }),
+      [`POST ${base}/api/v1/statuses`]: () => json({ url: `${base}/@show/3` }),
+    })
+    const result = await mastodonAdapter.publish(
+      { id: 'ep42', text: 'Clip', media: [{ url: videoUrl, alt: 'A clip', type: 'video' }] },
+      context(fetch),
+    )
+    expect(result.url).toBe(`${base}/@show/3`)
+    const form = await calls[1]!.body.formData()
+    expect((form.get('file') as Blob).type).toBe('video/quicktime')
+    expect(form.get('description')).toBe('A clip')
+    expect(await calls.at(-1)!.body.json()).toMatchObject({ media_ids: ['v1'] })
+  })
+
+  it('leaves a video still processing to a later run', async () => {
+    const videoUrl = 'https://cdn.example/clip.mp4'
+    const processing = fakeFetch({
+      [`GET ${videoUrl}`]: () => bytes(new Uint8Array([1]), 'video/mp4'),
+      [`POST ${base}/api/v2/media`]: () => json({ id: 'v1', url: null }, 202),
+      [`GET ${base}/api/v1/media/v1`]: () => json({ id: 'v1', url: null }, 206),
+    })
+    const post = {
+      id: 'ep42',
+      text: 'Clip',
+      media: [{ url: videoUrl, alt: 'A', type: 'video' as const }],
+    }
+    expect(await mastodonAdapter.publish(post, context(processing.fetch))).toEqual({
+      processing: { mediaId: 'v1' },
+    })
+
+    const ready = fakeFetch({
+      [`GET ${base}/api/v1/media/v1`]: () => json({ id: 'v1', url: 'https://f/v' }),
+      [`POST ${base}/api/v1/statuses`]: () => json({ url: `${base}/@show/4` }),
+    })
+    const result = await mastodonAdapter.resume!(post, { mediaId: 'v1' }, context(ready.fetch))
+    expect(result.url).toBe(`${base}/@show/4`)
+    expect(ready.calls.at(-1)!.headers.get('idempotency-key')).toBe('tecpoyotl-ep42')
   })
 })

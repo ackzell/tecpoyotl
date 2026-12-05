@@ -1,10 +1,11 @@
 import type { Channel } from '../../shared/channels'
 import {
-  errorMessage,
   FinalError,
   requireEnv,
   type PlatformAdapter,
   type PostToPublish,
+  type PublishContext,
+  type PublishResult,
 } from './types'
 
 export const BUFFER_API = 'https://api.buffer.com'
@@ -76,12 +77,19 @@ export function createPostInput(channel: BufferChannel, channelId: string, post:
     mode: 'shareNow',
     schedulingType: 'automatic',
     text: post.text,
-    // Buffer fetches each image from its URL, so it must stay reachable until sent.
-    assets: post.media.map((m) => ({ image: { url: m.url, metadata: { altText: m.alt } } })),
+    // Buffer fetches each file from its URL, so it must stay reachable until sent.
+    // Video assets take no alt text.
+    assets: post.media.map((m) =>
+      m.type === 'video'
+        ? { video: { url: m.url } }
+        : { image: { url: m.url, metadata: { altText: m.alt } } },
+    ),
   }
   if (channel === 'instagram') {
-    // Several images in a `post` make a carousel; there is no `carousel` type.
-    input.metadata = { instagram: { type: 'post', shouldShareToFeed: true } }
+    // A video is a Reel. Several images in a `post` make a carousel; there is
+    // no `carousel` type.
+    const type = post.media[0]?.type === 'video' ? 'reel' : 'post'
+    input.metadata = { instagram: { type, shouldShareToFeed: true } }
   } else if (channel === 'linkedin' && post.cardLink) {
     // Buffer reads the page's title, description and image for the card.
     input.metadata = { linkedin: { linkAttachment: { url: post.cardLink } } }
@@ -90,9 +98,46 @@ export function createPostInput(channel: BufferChannel, channelId: string, post:
 }
 
 /**
+ * Read a post until it is `sent` (returns its URL) or `error` (throws, final),
+ * up to `polls` more times. A post still sending, or whose status can't be
+ * read, is left to a later run: `processing` with the post's ID.
+ */
+async function follow(
+  gql: Gql,
+  id: string,
+  current: BufferPost | undefined,
+  polls: number,
+): Promise<PublishResult> {
+  for (let i = 0; ; i++) {
+    if (!current) {
+      try {
+        current = (await gql<{ post: BufferPost }>(GET_POST, { id })).post
+      } catch {
+        // Retrying `createPost` could post twice; check again next run.
+        return { processing: { postId: id } }
+      }
+    }
+    if (current.status === 'sent') return { url: current.externalLink ?? undefined }
+    if (current.status === 'error') {
+      throw new FinalError(
+        `Buffer post ${id} failed: ${current.error?.message ?? 'no reason given'}`,
+      )
+    }
+    if (i >= polls) return { processing: { postId: id } }
+    await timing.sleep(STATUS_POLL_MS)
+    current = undefined
+  }
+}
+
+function gqlFor({ env, fetch: fetchFn = fetch }: PublishContext): Gql {
+  return client(requireEnv(env, 'BUFFER_API_KEY'), fetchFn)
+}
+
+/**
  * LinkedIn page, X and Instagram through Buffer's GraphQL API. Creates the
  * post with `mode: shareNow`, then reads it back until Buffer reports it
- * `sent` (with the network's URL) or `error`.
+ * `sent` (with the network's URL) or `error`. A post still sending after two
+ * minutes (a video, say) is checked again by later runs.
  *
  * Every request counts toward Buffer's quota (3,000 per 30 days on the free
  * plan), so this runs only for due posts. Once `createPost` succeeds the post
@@ -102,10 +147,10 @@ export function bufferAdapter(channel: BufferChannel): PlatformAdapter {
   return {
     channel,
 
-    async publish(post, { config, env, fetch: fetchFn = fetch }) {
-      const channelId = config.buffer?.[channel]
+    async publish(post, context) {
+      const channelId = context.config.buffer?.[channel]
       if (!channelId) throw new Error(`Set buffer.${channel} in tecpoyotl.config.json`)
-      const gql = client(requireEnv(env, 'BUFFER_API_KEY'), fetchFn)
+      const gql = gqlFor(context)
 
       const { createPost } = await gql<{
         createPost: { __typename: string; message?: string; post?: BufferPost & { id: string } }
@@ -117,29 +162,12 @@ export function bufferAdapter(channel: BufferChannel): PlatformAdapter {
         throw new Error(message)
       }
 
-      const { id } = createPost.post
-      let current: BufferPost = createPost.post
-      for (let i = 0; ; i++) {
-        if (current.status === 'sent') return { url: current.externalLink ?? undefined }
-        if (current.status === 'error') {
-          throw new FinalError(
-            `Buffer post ${id} failed: ${current.error?.message ?? 'no reason given'}`,
-          )
-        }
-        if (i >= STATUS_MAX_POLLS) {
-          throw new FinalError(
-            `Buffer post ${id} is still ${current.status}; check Buffer before retrying`,
-          )
-        }
-        await timing.sleep(STATUS_POLL_MS)
-        try {
-          current = (await gql<{ post: BufferPost }>(GET_POST, { id })).post
-        } catch (error) {
-          throw new FinalError(
-            `Buffer post ${id} was created but its status could not be read (${errorMessage(error)}); check Buffer before retrying`,
-          )
-        }
-      }
+      return follow(gql, createPost.post.id, createPost.post, STATUS_MAX_POLLS)
+    },
+
+    async resume(_post, { postId }, context) {
+      if (!postId) throw new FinalError('Buffer: nothing to resume; check Buffer')
+      return follow(gqlFor(context), postId, undefined, 0)
     },
   }
 }

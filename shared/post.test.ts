@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { isDraft, parsePost, type Post } from './post'
+import { isDraft, mediaKind, parsePost, type Post } from './post'
 
 function parseOk(source: string): Post {
   const result = parsePost('2026-12-12-ep42', source)
@@ -29,6 +29,20 @@ text:
 
 New episode! We talk about ...
 `
+
+describe('mediaKind', () => {
+  it('treats video extensions as video and everything else as an image', () => {
+    expect(mediaKind({ src: 'https://cdn.example/clip.MP4' })).toBe('video')
+    expect(mediaKind({ src: 'https://cdn.example/clip.mov?v=2' })).toBe('video')
+    expect(mediaKind({ src: 'https://cdn.example/clip.webm#t' })).toBe('video')
+    expect(mediaKind({ src: 'media/ep42/a.jpg' })).toBe('image')
+    expect(mediaKind({ src: 'https://cdn.example/stream?id=mp4' })).toBe('image')
+  })
+
+  it('lets an explicit type win', () => {
+    expect(mediaKind({ src: 'https://host.example/v/123', type: 'video' })).toBe('video')
+  })
+})
 
 describe('parsePost', () => {
   it('parses the example from the plan', () => {

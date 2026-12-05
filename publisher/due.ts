@@ -11,11 +11,15 @@ export interface DuePost {
   channels: Channel[]
 }
 
-/** Channels still to publish: pending, or failed with attempts left. */
+/**
+ * Channels to work on: pending, failed with attempts left, or `processing`
+ * (a video the platform was still processing; checked every run).
+ */
 export function channelsToPublish(post: Post, status: StatusFile): Channel[] {
   return post.channels.filter((channel) => {
     const entry = status[channel]
     if (!entry) return true
+    if (entry.state === 'processing') return true
     return entry.state === 'failed' && (entry.attempts ?? 1) < MAX_ATTEMPTS
   })
 }

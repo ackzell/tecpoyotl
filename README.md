@@ -8,9 +8,9 @@ GitHub Actions cron publishes them when they're due.
 | Bluesky, Mastodon, Facebook Page, Threads | Direct APIs (free)       |
 | LinkedIn page, X, Instagram               | Buffer's API (free plan) |
 
-**Status:** steps 1 and 2 of [`docs/plan.md`](docs/plan.md) are built: all
-seven channels publish text and images from `posts/`. Video and a web UI come next. The plan has
-the full design.
+**Status:** steps 1–3 of [`docs/plan.md`](docs/plan.md) are built: all
+seven channels publish text, images and video from `posts/`. A web UI comes
+next. The plan has the full design.
 
 ## Scheduling a post
 
@@ -38,7 +38,7 @@ New episode! We talk about ...
 | `publishAt`      | no       | ISO time **with a UTC offset**. Without it the post is a draft and never publishes. |
 | `channels`       | yes      | Where to post                                                                       |
 | `link`           | no       | A preview card where the channel supports one, otherwise added to the text          |
-| `media`          | no       | Images: `src` (a file under `media/`, or an https URL) and `alt` (required)         |
+| `media`          | no       | Images or one video: `src`, `alt` (required), `type` (optional). See below.         |
 | `text.<channel>` | no       | Replaces the body for one channel                                                   |
 | `draft`          | no       | `true` keeps the post from publishing even with a `publishAt`                       |
 
@@ -46,8 +46,23 @@ The body is published exactly as written. Put images in `media/<post id>/` and
 leave them there until the post has gone out everywhere: the platforms fetch
 them from `raw.githubusercontent.com`. Keep them under 4 MB, JPEG or PNG
 (Facebook and Threads fetch them as they are; Bluesky and Mastodon images are
-shrunk automatically). Instagram needs at least one image and leaves the link
+shrunk automatically). Instagram needs an image or a video and leaves the link
 out (captions don't make links clickable).
+
+**Video** stays out of Git: give an https URL (the podcast host's, or any
+public file), and the platforms fetch it from there. A post with a video
+holds only that video. `.mp4`, `.mov`, `.m4v` and `.webm` URLs count as video;
+for a URL without one of these extensions, add `type: video`. Use mp4 (H.264,
+AAC): Bluesky takes nothing else. Keep it short and small: Threads allows 5
+minutes, Mastodon (mastodon.online) 99 MB, Instagram (a Reel) 300 MB. All
+limits are in `shared/channels.ts`. Leave the file at its URL until the post
+is out everywhere.
+
+```yaml
+media:
+  - src: https://cdn.example-podcast.fm/clips/42.mp4
+    alt: Our guest explaining the rules of the game
+```
 
 The **Validate** workflow checks every post on push, so a mistake (missing
 offset, text too long for a channel, missing alt text, a missing image) shows
@@ -66,7 +81,10 @@ for the same check.
 The **Publish** workflow runs every 5 minutes (GitHub often runs it 10–30
 minutes late). For each due post it claims the channels (writes `publishing`
 to `status/<id>.json`, commits, pushes), publishes, then commits the results:
-`success` with the post's URL, or `failed` with the error. A failed channel is
+`success` with the post's URL, or `failed` with the error. A video the
+platform is still processing after about a minute is left as `processing`
+(with the platform's ID); the next runs check on it and publish it once it's
+ready, or fail it after an hour. A failed channel is
 retried on the next runs, up to 3 attempts. A channel left in `publishing` (a
 run that died mid-way) is never retried automatically, so nothing posts
 twice; the run summary lists it so you can check the platform and retry by

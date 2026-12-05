@@ -14,6 +14,8 @@ const mediaSrc = z
 export const mediaItemSchema = z.strictObject({
   src: mediaSrc,
   alt: z.string().trim().min(1, 'alt text is required'),
+  /** Only needed when the extension doesn't say (e.g. a URL without one). */
+  type: z.enum(['image', 'video']).optional(),
 })
 
 export const channelSchema = z.enum(CHANNELS)
@@ -35,6 +37,16 @@ export const postFrontmatterSchema = z.strictObject({
 
 export type PostFrontmatter = z.infer<typeof postFrontmatterSchema>
 export type MediaItem = z.infer<typeof mediaItemSchema>
+export type MediaKind = 'image' | 'video'
+
+const VIDEO_EXTENSION = /\.(mp4|m4v|mov|webm)$/i
+
+/** A media item's kind: its `type`, else video by extension, else image. */
+export function mediaKind(item: Pick<MediaItem, 'src' | 'type'>): MediaKind {
+  if (item.type) return item.type
+  const path = item.src.split(/[?#]/, 1)[0]!
+  return VIDEO_EXTENSION.test(path) ? 'video' : 'image'
+}
 
 export interface Post extends PostFrontmatter {
   /** The filename without `.md`. */

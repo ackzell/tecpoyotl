@@ -1,14 +1,15 @@
 import type { Channel } from '../shared/channels'
-import type { Post } from '../shared/post'
+import { mediaKind, type Post } from '../shared/post'
 import { channelText, linkPlacement } from '../shared/validate'
 import {
   FinalError,
   type PlatformAdapter,
   type PostToPublish,
+  type Processing,
   type PublishContext,
 } from './adapters/types'
 import { findDue, MAX_ATTEMPTS } from './due'
-import type { StatusFile } from './status'
+import type { ChannelStatus, StatusFile } from './status'
 
 /** Env vars holding secrets; their values are scrubbed from stored errors. */
 export const SECRET_ENV_NAMES = [
@@ -21,6 +22,9 @@ export const SECRET_ENV_NAMES = [
 ] as const
 
 const MAX_ERROR_LENGTH = 500
+
+/** A video still processing after this long fails, without retries. */
+export const PROCESSING_TIMEOUT_MS = 60 * 60 * 1000
 
 export interface Store {
   writeStatus(postId: string, status: StatusFile): void
@@ -46,6 +50,8 @@ export interface ChannelOutcome {
   channel: Channel
   ok: boolean
   url?: string
+  /** Set when the platform is still processing a video; `ok` is true. */
+  processing?: Processing
   error?: string
   /** Set when retrying won't help or could post twice. */
   final?: boolean
@@ -55,6 +61,8 @@ export interface PlannedChannel {
   postId: string
   channel: Channel
   post?: PostToPublish
+  /** The run would check on a video still processing, not start over. */
+  resume?: boolean
   error?: string
 }
 
@@ -74,7 +82,11 @@ export function buildPost(
     id: post.id,
     text: channelText(post, channel),
     cardLink: linkPlacement(post, channel) === 'card' ? post.link : undefined,
-    media: post.media.map((m) => ({ url: resolveMediaUrl(m.src), alt: m.alt })),
+    media: post.media.map((m) => ({
+      url: resolveMediaUrl(m.src),
+      alt: m.alt,
+      type: mediaKind(m),
+    })),
   }
 }
 
@@ -112,6 +124,7 @@ export async function run(options: RunOptions): Promise<RunReport> {
             postId: post.id,
             channel,
             post: buildPost(post, channel, options.resolveMediaUrl),
+            resume: options.statuses.get(post.id)?.[channel]?.state === 'processing' || undefined,
           })
         } catch (error) {
           report.planned.push({ postId: post.id, channel, error: safeError(error, {}) })
@@ -127,7 +140,9 @@ export async function run(options: RunOptions): Promise<RunReport> {
   for (const { post, channels } of due) {
     const status: StatusFile = { ...options.statuses.get(post.id) }
     for (const channel of channels) {
-      status[channel] = { state: 'publishing', at: claimedAt, attempts: status[channel]?.attempts }
+      const { attempts, processing, since } = status[channel] ?? {}
+      // A processing entry keeps its IDs, so a crash leaves them for a person to check.
+      status[channel] = { state: 'publishing', at: claimedAt, attempts, processing, since }
     }
     working.set(post.id, status)
     options.store.writeStatus(post.id, status)
@@ -141,10 +156,31 @@ export async function run(options: RunOptions): Promise<RunReport> {
     const marks: string[] = []
 
     for (const channel of channels) {
-      const outcome = await publishChannel(post, channel, options)
-      report.outcomes.push(outcome)
+      const before = previous[channel]
+      const outcome = await publishChannel(post, channel, before, options)
       const at = now().toISOString()
-      if (outcome.ok) {
+      const since = before?.state === 'processing' ? (before.since ?? before.at) : at
+      if (
+        outcome.ok &&
+        outcome.processing &&
+        Date.parse(at) - Date.parse(since) > PROCESSING_TIMEOUT_MS
+      ) {
+        outcome.ok = false
+        outcome.final = true
+        outcome.error = `Still processing after ${PROCESSING_TIMEOUT_MS / 60_000} minutes (${JSON.stringify(outcome.processing)}); check ${channel} before retrying`
+        delete outcome.processing
+      }
+      report.outcomes.push(outcome)
+      if (outcome.ok && outcome.processing) {
+        status[channel] = {
+          state: 'processing',
+          at,
+          since,
+          processing: outcome.processing,
+          attempts: before?.attempts,
+        }
+        marks.push(`${channel} processing`)
+      } else if (outcome.ok) {
         status[channel] = { state: 'success', at, url: outcome.url }
         marks.push(`${channel} ok`)
       } else {
@@ -170,6 +206,7 @@ export async function run(options: RunOptions): Promise<RunReport> {
 async function publishChannel(
   post: Post,
   channel: Channel,
+  before: ChannelStatus | undefined,
   options: RunOptions,
 ): Promise<ChannelOutcome> {
   const adapter = options.adapters[channel]
@@ -183,11 +220,15 @@ async function publishChannel(
     }
   }
   try {
-    const result = await adapter.publish(
-      buildPost(post, channel, options.resolveMediaUrl),
-      options.context,
-    )
-    return { postId: post.id, channel, ok: true, url: result.url }
+    const built = buildPost(post, channel, options.resolveMediaUrl)
+    let result
+    if (before?.state === 'processing' && before.processing) {
+      if (!adapter.resume) throw new FinalError(`The ${channel} adapter can't resume processing`)
+      result = await adapter.resume(built, before.processing, options.context)
+    } else {
+      result = await adapter.publish(built, options.context)
+    }
+    return { postId: post.id, channel, ok: true, url: result.url, processing: result.processing }
   } catch (error) {
     return {
       postId: post.id,

@@ -28,6 +28,14 @@ describe('channelsToPublish', () => {
     expect(channelsToPublish(post('a'), {})).toEqual(['bluesky', 'x'])
   })
 
+  it('includes channels whose video is still processing, but not publishing ones', () => {
+    const status: StatusFile = {
+      bluesky: { state: 'processing', at: '', processing: { jobId: 'j1' } },
+      x: { state: 'publishing', at: '' },
+    }
+    expect(channelsToPublish(post('a'), status)).toEqual(['bluesky'])
+  })
+
   it('skips success and publishing', () => {
     const status: StatusFile = {
       bluesky: { state: 'success', at: '' },

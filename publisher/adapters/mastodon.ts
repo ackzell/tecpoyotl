@@ -1,5 +1,6 @@
-import { download, prepareImage } from './media'
-import { errorMessage, requireEnv, type PlatformAdapter } from './types'
+import { CHANNEL_LIMITS } from '../../shared/channels'
+import { download, downloadFile, prepareImage, videoMimeType } from './media'
+import { errorMessage, requireEnv, type PlatformAdapter, type PublishContext } from './types'
 
 /**
  * Images are shrunk under this before upload. Mastodon's default limit is
@@ -10,6 +11,10 @@ export const MASTODON_MAX_IMAGE_BYTES = 8 * 1024 * 1024
 /** How long to wait for an uploaded image to finish processing. */
 const PROCESSING_POLL_MS = 1_000
 const PROCESSING_MAX_POLLS = 30
+
+/** How long a run waits for a video before leaving it to the next run. */
+const VIDEO_POLL_MS = 3_000
+const VIDEO_MAX_POLLS = 20
 
 interface Api {
   base: string
@@ -63,6 +68,52 @@ async function uploadMedia(
   return media.id
 }
 
+/** Upload a video as is; Mastodon transcodes it. Returns the attachment's ID. */
+async function uploadVideo(api: Api, url: string, alt: string): Promise<string> {
+  const { data, contentType } = await downloadFile(url, api.fetch, {
+    // mastodon.online's limit; the server rejects anything its own limit doesn't allow.
+    maxBytes: CHANNEL_LIMITS.mastodon.video.maxBytes!,
+    video: true,
+  })
+  const form = new FormData()
+  form.append('file', new Blob([data], { type: videoMimeType(url, contentType) }), 'video')
+  form.append('description', alt)
+  const { data: media } = await call<MediaAttachment>(api, '/api/v2/media', {
+    method: 'POST',
+    body: form,
+  })
+  return media.id
+}
+
+/** Whether a video is processed, checking up to `polls` more times. 206 = still processing. */
+async function videoReady(api: Api, id: string, polls: number): Promise<boolean> {
+  for (let i = 0; ; i++) {
+    const { status, data } = await call<MediaAttachment>(api, `/api/v1/media/${id}`)
+    if (status === 200 && data.url) return true
+    if (i >= polls) return false
+    await timing.sleep(VIDEO_POLL_MS)
+  }
+}
+
+function apiFor({ config, env, fetch: fetchFn = fetch }: PublishContext): Api {
+  const instanceUrl = config.mastodon?.instanceUrl
+  if (!instanceUrl) throw new Error('Set mastodon.instanceUrl in tecpoyotl.config.json')
+  return {
+    base: instanceUrl.replace(/\/+$/, ''),
+    token: requireEnv(env, 'MASTODON_TOKEN'),
+    fetch: fetchFn,
+  }
+}
+
+async function postStatus(api: Api, postId: string, text: string, mediaIds: string[]) {
+  const { data } = await call<{ url?: string; uri?: string }>(api, '/api/v1/statuses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `tecpoyotl-${postId}` },
+    body: JSON.stringify({ status: text, media_ids: mediaIds, visibility: 'public' }),
+  })
+  return { url: data.url ?? data.uri }
+}
+
 /** Test hook: replace the wait between processing polls. */
 export const timing = {
   sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
@@ -70,20 +121,27 @@ export const timing = {
 
 /**
  * Mastodon. Uploads images with their alt text, then posts a public status.
- * The `Idempotency-Key` is the post ID, so if a run fails after Mastodon
- * accepted the status, the retry within the hour returns that status instead
- * of posting twice.
+ * A video is uploaded as is; if Mastodon is still transcoding it after about
+ * a minute, a later run posts it. The `Idempotency-Key` is the post ID, so if
+ * a run fails after Mastodon accepted the status, the retry within the hour
+ * returns that status instead of posting twice.
  */
 export const mastodonAdapter: PlatformAdapter = {
   channel: 'mastodon',
 
-  async publish(post, { config, env, fetch: fetchFn = fetch }) {
-    const instanceUrl = config.mastodon?.instanceUrl
-    if (!instanceUrl) throw new Error('Set mastodon.instanceUrl in tecpoyotl.config.json')
-    const api: Api = {
-      base: instanceUrl.replace(/\/+$/, ''),
-      token: requireEnv(env, 'MASTODON_TOKEN'),
-      fetch: fetchFn,
+  async publish(post, context) {
+    const api = apiFor(context)
+
+    const [video] = post.media
+    if (video?.type === 'video') {
+      let mediaId: string
+      try {
+        mediaId = await uploadVideo(api, video.url, video.alt)
+      } catch (error) {
+        throw new Error(`Mastodon video: ${errorMessage(error)}`)
+      }
+      if (!(await videoReady(api, mediaId, VIDEO_MAX_POLLS))) return { processing: { mediaId } }
+      return postStatus(api, post.id, post.text, [mediaId])
     }
 
     const mediaIds: string[] = []
@@ -95,11 +153,13 @@ export const mastodonAdapter: PlatformAdapter = {
       }
     }
 
-    const { data } = await call<{ url?: string; uri?: string }>(api, '/api/v1/statuses', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `tecpoyotl-${post.id}` },
-      body: JSON.stringify({ status: post.text, media_ids: mediaIds, visibility: 'public' }),
-    })
-    return { url: data.url ?? data.uri }
+    return postStatus(api, post.id, post.text, mediaIds)
+  },
+
+  async resume(post, { mediaId }, context) {
+    if (!mediaId) throw new Error('Mastodon: nothing to resume')
+    const api = apiFor(context)
+    if (!(await videoReady(api, mediaId, 0))) return { processing: { mediaId } }
+    return postStatus(api, post.id, post.text, [mediaId])
   },
 }

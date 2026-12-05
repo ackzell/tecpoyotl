@@ -11,8 +11,8 @@ Threads; Buffer's API covers the LinkedIn page, X and Instagram.
 
 **The design and build order live in [`docs/plan.md`](docs/plan.md).** Read it
 first; its **Progress** section says what's done. Step 1 (repo format,
-publisher, the four direct adapters, both workflows) and step 2 (the Buffer
-adapter) are built; step 3 is video.
+publisher, the four direct adapters, both workflows), step 2 (the Buffer
+adapter) and step 3 (video from https URLs) are built; step 4 is the UI.
 
 ## Stack
 
@@ -65,7 +65,10 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
 - `publisher/adapters/` — one adapter per channel implementing
   `PlatformAdapter` (`types.ts`), registered in `registry.ts`. Adapters get
   the final text, an optional card link and media URLs; they read credentials
-  from env (`requireEnv`) and throw on failure. Bluesky (`@atproto/api`), Mastodon
+  from env (`requireEnv`) and throw on failure. A video (`media[0].type ===
+  'video'`, always the only item) that the platform is still processing comes
+  back as `{ processing: { ...platform IDs } }`; the run stores it and calls the
+  adapter's `resume` on later runs (`PROCESSING_TIMEOUT_MS` in `publish.ts`). Bluesky (`@atproto/api`), Mastodon
   (plain `fetch`), Facebook and Threads (both through `meta.ts`, a small Graph
   API client) are done. `buffer.ts` covers LinkedIn, X and Instagram through
   Buffer's GraphQL API. An adapter throws `FinalError` when retrying could
@@ -96,7 +99,7 @@ stored errors), to `.env.example` and to the `env` of `publish.yml`.
 
 ### Status model
 
-- Channel (in `status/<post>.json`): `pending` (no entry) | `publishing` | `success` | `failed`
+- Channel (in `status/<post>.json`): `pending` (no entry) | `publishing` | `processing` (video; keeps the platform's IDs) | `success` | `failed`
 - Post (computed, never stored): `scheduled | publishing | done | failed`
 
 ## Data & secrets

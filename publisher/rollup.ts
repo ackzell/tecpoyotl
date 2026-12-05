@@ -2,7 +2,7 @@
  * Per-channel state, as stored in `status/<post>.json`. A channel with no
  * entry is `pending`.
  */
-export type ChannelState = 'pending' | 'publishing' | 'success' | 'failed'
+export type ChannelState = 'pending' | 'publishing' | 'processing' | 'success' | 'failed'
 
 /** A post's overall state, computed from its channels and never stored. */
 export type PostState = 'scheduled' | 'publishing' | 'done' | 'failed'

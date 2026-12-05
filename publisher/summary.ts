@@ -27,21 +27,29 @@ export function formatSummary(input: SummaryInput): string {
   if (dryRun) {
     lines.push('', report.planned.length ? '## Would publish' : 'Nothing is due.')
     for (const p of report.planned) {
-      lines.push('', `### ${p.postId} → ${p.channel}`)
+      lines.push('', `### ${p.postId} → ${p.channel}${p.resume ? ' (check processing video)' : ''}`)
       if (p.error) {
         lines.push('', `Error: ${p.error}`)
         continue
       }
       lines.push('', '```text', p.post!.text, '```')
       if (p.post!.cardLink) lines.push(`- Card: ${p.post!.cardLink}`)
-      for (const m of p.post!.media) lines.push(`- Image: ${m.url} (alt: ${m.alt})`)
+      for (const m of p.post!.media) {
+        lines.push(`- ${m.type === 'video' ? 'Video' : 'Image'}: ${m.url} (alt: ${m.alt})`)
+      }
     }
   } else {
     if (report.outcomes.length === 0) lines.push('', 'Nothing was due.')
     else {
       lines.push('', '| Post | Channel | Result |', '| --- | --- | --- |')
       for (const o of report.outcomes) {
-        const result = o.ok ? (o.url ? `[published](${o.url})` : 'published') : `failed: ${o.error}`
+        const result = !o.ok
+          ? `failed: ${o.error}`
+          : o.processing
+            ? 'processing video; a later run finishes it'
+            : o.url
+              ? `[published](${o.url})`
+              : 'published'
         lines.push(`| ${o.postId} | ${o.channel} | ${cell(result)} |`)
       }
     }

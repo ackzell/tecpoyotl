@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vite-plus/test'
 
-import { blueskyAdapter } from './bluesky'
+import { BLUESKY_VIDEO_SERVICE, blueskyAdapter, timing } from './bluesky'
 import { bytes, fakeFetch, json, type Route } from './fake-fetch'
 import type { PublishContext } from './types'
 
@@ -119,7 +119,11 @@ describe('blueskyAdapter', () => {
   it('uploads images with alt text and aspect ratio', async () => {
     const b = bluesky({ [`GET ${imageUrl}`]: () => bytes(png, 'image/png') })
     await blueskyAdapter.publish(
-      { id: 'ep42', text: 'Fotos', media: [{ url: imageUrl, alt: 'Guest at the mic' }] },
+      {
+        id: 'ep42',
+        text: 'Fotos',
+        media: [{ url: imageUrl, alt: 'Guest at the mic', type: 'image' }],
+      },
       b.context,
     )
     expect(b.blobs).toEqual(['image/png'])
@@ -133,10 +137,104 @@ describe('blueskyAdapter', () => {
     const b = bluesky({ [`GET ${imageUrl}`]: () => new Response('gone', { status: 404 }) })
     await expect(
       blueskyAdapter.publish(
-        { id: 'ep42', text: 'Fotos', media: [{ url: imageUrl, alt: 'x' }] },
+        { id: 'ep42', text: 'Fotos', media: [{ url: imageUrl, alt: 'x', type: 'image' }] },
         b.context,
       ),
     ).rejects.toThrow(`Bluesky image 1: Download failed (404): ${imageUrl}`)
     expect(b.records).toHaveLength(0)
+  })
+
+  describe('video', () => {
+    const videoUrl = 'https://cdn.example/clip.mp4'
+    const video = { url: videoUrl, alt: 'A clip', type: 'video' as const }
+    const videoBlob = { $type: 'blob', ref: { $link: cid }, mimeType: 'video/mp4', size: 4 }
+
+    beforeAll(() => {
+      timing.sleep = async () => {}
+    })
+
+    function withVideo(states: string[]) {
+      const uploads: Request[] = []
+      const b = bluesky({
+        [`GET ${videoUrl}`]: () => bytes(new Uint8Array([0, 0, 0, 1]), 'video/mp4'),
+        [`GET ${pds}/xrpc/com.atproto.server.getServiceAuth`]: () => json({ token: 'svc' }),
+        [`POST ${BLUESKY_VIDEO_SERVICE}/xrpc/app.bsky.video.uploadVideo`]: (req) => {
+          uploads.push(req)
+          return json({ jobId: 'j1', did, state: 'JOB_STATE_CREATED' })
+        },
+        [`GET ${BLUESKY_VIDEO_SERVICE}/xrpc/app.bsky.video.getJobStatus`]: () => {
+          const state = states.shift() ?? 'JOB_STATE_ENCODING'
+          return json({
+            jobStatus: {
+              jobId: 'j1',
+              did,
+              state,
+              blob: state === 'JOB_STATE_COMPLETED' ? videoBlob : undefined,
+            },
+          })
+        },
+      })
+      return { ...b, uploads }
+    }
+
+    it('uploads to the video service with a service token, then posts the video embed', async () => {
+      const b = withVideo(['JOB_STATE_ENCODING', 'JOB_STATE_COMPLETED'])
+      const result = await blueskyAdapter.publish(
+        { id: 'ep42', text: 'Clip', media: [video] },
+        b.context,
+      )
+      expect(result.url).toBe('https://bsky.app/profile/show.example/post/3kpost')
+      const auth = b.calls.find((c) => c.url.includes('getServiceAuth'))!
+      expect(new URL(auth.url).searchParams.get('aud')).toBe('did:web:pds.example')
+      expect(new URL(auth.url).searchParams.get('lxm')).toBe('com.atproto.repo.uploadBlob')
+      const upload = b.uploads[0]!
+      expect(upload.headers.get('authorization')).toBe('Bearer svc')
+      expect(upload.headers.get('content-type')).toBe('video/mp4')
+      expect(new URL(upload.url).searchParams.get('did')).toBe(did)
+      expect(b.records[0]!.embed).toEqual({
+        $type: 'app.bsky.embed.video',
+        video: videoBlob,
+        alt: 'A clip',
+      })
+    })
+
+    it('leaves a video still encoding to a later run, which posts it', async () => {
+      const b = withVideo([])
+      const result = await blueskyAdapter.publish(
+        { id: 'ep42', text: 'Clip', media: [video] },
+        b.context,
+      )
+      expect(result).toEqual({ processing: { jobId: 'j1' } })
+      expect(b.records).toHaveLength(0)
+
+      const later = withVideo(['JOB_STATE_COMPLETED'])
+      const resumed = await blueskyAdapter.resume!(
+        { id: 'ep42', text: 'Clip', media: [video] },
+        { jobId: 'j1' },
+        later.context,
+      )
+      expect(resumed.url).toBe('https://bsky.app/profile/show.example/post/3kpost')
+      expect(later.uploads).toHaveLength(0)
+      expect(later.records[0]!.embed.video).toEqual(videoBlob)
+    })
+
+    it('fails when processing fails', async () => {
+      const b = withVideo(['JOB_STATE_FAILED'])
+      await expect(
+        blueskyAdapter.publish({ id: 'ep42', text: 'Clip', media: [video] }, b.context),
+      ).rejects.toThrow('Bluesky video processing failed')
+    })
+
+    it('refuses video that is not mp4, without retries', async () => {
+      const b = bluesky({
+        [`GET https://cdn.example/clip.webm`]: () => bytes(new Uint8Array([1]), 'video/webm'),
+      })
+      await expect(
+        blueskyAdapter.publish(
+          { id: 'ep42', text: 'Clip', media: [{ ...video, url: 'https://cdn.example/clip.webm' }] },
+          b.context,
+        ),
+      ).rejects.toThrow('Bluesky takes mp4 video only')
+    })
   })
 })

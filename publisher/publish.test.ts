@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { Channel } from '../shared/channels'
 import type { Post } from '../shared/post'
 import { FinalError, type PlatformAdapter, type PostToPublish } from './adapters/types'
-import { run, safeError, type RunOptions } from './publish'
+import { PROCESSING_TIMEOUT_MS, run, safeError, type RunOptions } from './publish'
 import type { StatusFile } from './status'
 
 const now = new Date('2026-12-12T16:00:00Z')
@@ -121,7 +121,7 @@ describe('run', () => {
       id: 'ep42',
       text: `¡Nuevo episodio!\n\n${link}`,
       cardLink: undefined,
-      media: [{ url: 'https://raw.example/media/ep42/a.jpg', alt: 'Invitada' }],
+      media: [{ url: 'https://raw.example/media/ep42/a.jpg', alt: 'Invitada', type: 'image' }],
     })
   })
 
@@ -204,6 +204,100 @@ describe('run', () => {
     expect(report.planned).toEqual([
       { postId: 'ep42', channel: 'x', error: 'No adapter for x yet' },
     ])
+  })
+
+  describe('video processing', () => {
+    const later = new Date(now.getTime() + 5 * 60_000)
+
+    function processingAdapter(resume: PlatformAdapter['resume']): PlatformAdapter {
+      return {
+        channel: 'bluesky',
+        publish: async () => ({ processing: { jobId: 'j1' } }),
+        resume,
+      }
+    }
+
+    it('records processing with the IDs and when it started', async () => {
+      const h = harness()
+      h.options.adapters.bluesky = processingAdapter(async () => ({ url: 'never' }))
+      const report = await run(h.options)
+      expect(h.written.get('ep42')?.bluesky).toEqual({
+        state: 'processing',
+        at: now.toISOString(),
+        since: now.toISOString(),
+        processing: { jobId: 'j1' },
+      })
+      expect(h.events.at(-1)).toBe('commit status: ep42 (bluesky processing, mastodon ok)')
+      expect(report.outcomes[0]).toMatchObject({ ok: true, processing: { jobId: 'j1' } })
+    })
+
+    it('resumes a processing channel, keeping its IDs in the claim', async () => {
+      const entry = {
+        state: 'processing' as const,
+        at: now.toISOString(),
+        since: now.toISOString(),
+        processing: { jobId: 'j1' },
+      }
+      const statuses = new Map<string, StatusFile>([
+        ['ep42', { bluesky: entry, mastodon: { state: 'success', at: 'x' } }],
+      ])
+      const h = harness({ statuses, now: () => later })
+      const claims: StatusFile[] = []
+      const { store } = h.options
+      const write = store.writeStatus.bind(store)
+      store.writeStatus = (id, status) => {
+        claims.push(structuredClone(status))
+        write(id, status)
+      }
+      let resumedWith: unknown
+      h.options.adapters.bluesky = processingAdapter(async (_p, processing) => {
+        resumedWith = processing
+        return { url: 'https://bsky.example/v' }
+      })
+      await run(h.options)
+      expect(claims[0]?.bluesky).toMatchObject({ state: 'publishing', processing: { jobId: 'j1' } })
+      expect(resumedWith).toEqual({ jobId: 'j1' })
+      expect(h.written.get('ep42')?.bluesky).toEqual({
+        state: 'success',
+        at: later.toISOString(),
+        url: 'https://bsky.example/v',
+      })
+    })
+
+    it('keeps the start time while still processing, and fails for good past the timeout', async () => {
+      const started = new Date(now.getTime() - PROCESSING_TIMEOUT_MS + 60_000)
+      const statuses = new Map<string, StatusFile>([
+        [
+          'ep42',
+          {
+            bluesky: {
+              state: 'processing',
+              at: now.toISOString(),
+              since: started.toISOString(),
+              processing: { jobId: 'j1' },
+            },
+            mastodon: { state: 'success', at: 'x' },
+          },
+        ],
+      ])
+      const stillProcessing = processingAdapter(async () => ({ processing: { jobId: 'j1' } }))
+
+      const h = harness({ statuses })
+      h.options.adapters.bluesky = stillProcessing
+      await run(h.options)
+      expect(h.written.get('ep42')?.bluesky).toMatchObject({
+        state: 'processing',
+        since: started.toISOString(),
+      })
+
+      const late = harness({ statuses, now: () => later })
+      late.options.adapters.bluesky = stillProcessing
+      await run(late.options)
+      expect(late.written.get('ep42')?.bluesky).toMatchObject({ state: 'failed', attempts: 3 })
+      expect(late.written.get('ep42')?.bluesky?.error).toContain(
+        'Still processing after 60 minutes',
+      )
+    })
   })
 
   it('does nothing when nothing is due', async () => {

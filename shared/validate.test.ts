@@ -16,6 +16,7 @@ function post(overrides: Partial<Post> = {}): Post {
 }
 
 const image: MediaItem = { src: 'media/p/a.jpg', alt: 'An image' }
+const video: MediaItem = { src: 'https://cdn.example/clip.mp4', alt: 'A clip' }
 const link = 'https://example-podcast.fm/42'
 
 describe('linkPlacement and channelText', () => {
@@ -104,7 +105,7 @@ describe('validatePost', () => {
 
   it('requires media on Instagram', () => {
     expect(validatePost(post({ channels: ['instagram'] }))).toEqual([
-      'instagram: needs at least one image',
+      'instagram: needs an image or a video',
     ])
     expect(validatePost(post({ channels: ['instagram'], media: [image] }))).toEqual([])
   })
@@ -149,5 +150,36 @@ describe('validatePost', () => {
     })
     expect(seen).toEqual(['media/p/a.jpg'])
     expect(errors).toEqual(['media: media/p/a.jpg does not exist'])
+  })
+})
+
+describe('validatePost with video', () => {
+  const all: Channel[] = [
+    'bluesky',
+    'mastodon',
+    'facebook',
+    'threads',
+    'linkedin',
+    'x',
+    'instagram',
+  ]
+
+  it('accepts one video on every channel, Instagram included', () => {
+    expect(validatePost(post({ channels: all, media: [video] }))).toEqual([])
+  })
+
+  it('wants videos as https URLs, not repo files', () => {
+    const errors = validatePost(post({ media: [{ src: 'media/p/clip.mp4', alt: 'A' }] }))
+    expect(errors).toContain('media: media/p/clip.mp4: videos stay out of Git; use an https URL')
+  })
+
+  it('refuses a video together with other media', () => {
+    expect(validatePost(post({ media: [video, image] }))).toEqual([
+      'media: a post with a video holds only that video',
+    ])
+  })
+
+  it('puts the link in the text instead of a card, as with images', () => {
+    expect(linkPlacement(post({ link, media: [video] }), 'bluesky')).toBe('text')
   })
 })

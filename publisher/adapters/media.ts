@@ -25,13 +25,39 @@ export async function download(
   url: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const res = await fetchFn(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
+  return (await downloadFile(url, fetchFn)).data
+}
+
+/** Videos take longer to download than images. */
+const VIDEO_DOWNLOAD_TIMEOUT_MS = 5 * 60_000
+
+/**
+ * Download a file with its content type (without parameters, lowercase).
+ * Fails past `maxBytes`, with the limit in the message.
+ */
+export async function downloadFile(
+  url: string,
+  fetchFn: typeof fetch = fetch,
+  { maxBytes = MAX_DOWNLOAD_BYTES, video = false } = {},
+): Promise<{ data: Uint8Array<ArrayBuffer>; contentType: string }> {
+  const timeout = video ? VIDEO_DOWNLOAD_TIMEOUT_MS : DOWNLOAD_TIMEOUT_MS
+  const res = await fetchFn(url, { signal: AbortSignal.timeout(timeout) })
   if (!res.ok) throw new Error(`Download failed (${res.status}): ${url}`)
-  const length = Number(res.headers.get('content-length'))
-  if (length > MAX_DOWNLOAD_BYTES) throw new Error(`Too large to download: ${url}`)
+  const tooLarge = () => new Error(`Larger than ${Math.floor(maxBytes / 1024 / 1024)} MB: ${url}`)
+  if (Number(res.headers.get('content-length')) > maxBytes) throw tooLarge()
   const data = new Uint8Array(await res.arrayBuffer())
-  if (data.byteLength > MAX_DOWNLOAD_BYTES) throw new Error(`Too large to download: ${url}`)
-  return data
+  if (data.byteLength > maxBytes) throw tooLarge()
+  const contentType = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+  return { data, contentType }
+}
+
+/** A video's MIME type: the server's, or one guessed from the extension. */
+export function videoMimeType(url: string, contentType: string): string {
+  if (contentType.startsWith('video/')) return contentType
+  const ext = /\.(\w+)(?:[?#]|$)/.exec(url)?.[1]?.toLowerCase()
+  if (ext === 'mov') return 'video/quicktime'
+  if (ext === 'webm') return 'video/webm'
+  return 'video/mp4'
 }
 
 /**

@@ -5,7 +5,11 @@ import { THREADS_GRAPH_BASE, threadsAdapter, timing } from './threads'
 import type { PublishContext } from './types'
 
 const base = THREADS_GRAPH_BASE
-const img = (n: number) => ({ url: `https://raw.example/media/ep42/${n}.jpg`, alt: `Alt ${n}` })
+const img = (n: number) => ({
+  url: `https://raw.example/media/ep42/${n}.jpg`,
+  alt: `Alt ${n}`,
+  type: 'image' as const,
+})
 const permalink = 'https://www.threads.com/@show/post/abc'
 
 beforeAll(() => {
@@ -120,5 +124,42 @@ describe('threadsAdapter', () => {
     await expect(threadsAdapter.publish(post, { ...context(fetch), env: {} })).rejects.toThrow(
       'THREADS_TOKEN is not set',
     )
+  })
+
+  it('creates a video container and leaves it to a later run while in progress', async () => {
+    const video = { url: 'https://cdn.example/clip.mp4', alt: 'A clip', type: 'video' as const }
+    const post = { id: 'ep42', text: 'Clip', media: [video] }
+    const first = fakeFetch(routes(() => ({ status: 'IN_PROGRESS' })))
+    expect(await threadsAdapter.publish(post, context(first.fetch))).toEqual({
+      processing: { containerId: 'c1' },
+    })
+    expect(await form(first.calls[0]!)).toEqual({
+      media_type: 'VIDEO',
+      video_url: 'https://cdn.example/clip.mp4',
+      alt_text: 'A clip',
+      text: 'Clip',
+      access_token: 'tok',
+    })
+    expect(first.calls.some((c) => c.url.includes('threads_publish'))).toBe(false)
+
+    const later = fakeFetch(routes())
+    const result = await threadsAdapter.resume!(post, { containerId: 'c1' }, context(later.fetch))
+    expect(result.url).toBe(permalink)
+    expect(later.calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual([
+      'GET /v1.0/c1',
+      'POST /v1.0/u1/threads_publish',
+      'GET /v1.0/m1',
+    ])
+  })
+
+  it('does not publish a container that is already published', async () => {
+    const { fetch } = fakeFetch(routes(() => ({ status: 'PUBLISHED' })))
+    await expect(
+      threadsAdapter.resume!(
+        { id: 'ep42', text: '', media: [] },
+        { containerId: 'c1' },
+        context(fetch),
+      ),
+    ).rejects.toThrow('already published')
   })
 })

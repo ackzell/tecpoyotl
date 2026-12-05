@@ -1,5 +1,5 @@
 import { CHANNEL_LIMITS, type Channel, type ChannelLimits } from './channels'
-import type { Post } from './post'
+import { mediaKind, type Post } from './post'
 
 /** Where `link` ends up on a channel, for this post. */
 export function linkPlacement(post: Post, channel: Channel): 'card' | 'text' | 'none' {
@@ -67,11 +67,22 @@ export interface ValidateOptions {
 
 /**
  * Checks beyond the schema: each channel's text length and image count,
- * Instagram's media requirement, and that repo media files exist.
- * Returns a list of errors; empty means the post is valid.
+ * Instagram's media requirement, the video rules, and that repo media files
+ * exist. Returns a list of errors; empty means the post is valid.
  */
 export function validatePost(post: Post, options: ValidateOptions = {}): string[] {
   const errors: string[] = []
+  const images = post.media.filter((m) => mediaKind(m) === 'image').length
+  const videos = post.media.filter((m) => mediaKind(m) === 'video')
+
+  for (const video of videos) {
+    if (!video.src.startsWith('https://')) {
+      errors.push(`media: ${video.src}: videos stay out of Git; use an https URL`)
+    }
+  }
+  if (videos.length > 0 && post.media.length > 1) {
+    errors.push('media: a post with a video holds only that video')
+  }
 
   for (const channel of post.channels) {
     const limits = CHANNEL_LIMITS[channel]
@@ -93,10 +104,10 @@ export function validatePost(post: Post, options: ValidateOptions = {}): string[
       }
     }
     if (limits.requiresMedia && post.media.length === 0) {
-      errors.push(`${channel}: needs at least one image`)
+      errors.push(`${channel}: needs an image or a video`)
     }
-    if (post.media.length > limits.maxImages) {
-      errors.push(`${channel}: ${post.media.length} images, the limit is ${limits.maxImages}`)
+    if (images > limits.maxImages) {
+      errors.push(`${channel}: ${images} images, the limit is ${limits.maxImages}`)
     }
   }
 
