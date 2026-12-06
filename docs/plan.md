@@ -2,7 +2,7 @@
 
 Started Dec 5, 2026. Steps 1–3 are built, and so is the clock Worker that
 starts publish runs on time (Risks #3; live since Dec 6). Step 4
-(the UI) is next.
+(the UI) has started: login and empty pages.
 
 Posts live as markdown files in Git and a GitHub Actions cron publishes them.
 There is no database and no server.
@@ -357,7 +357,7 @@ Explorer), exchanged for a Page token.
      go in `shared/`. Collect them when building this step, not from memory.
    - Video through Buffer depends on what step 2's analysis finds.
 4. **Nuxt UI.**
-   - GitHub login limited to our two accounts.
+   - GitHub login limited to people with write access to the repo.
    - A calendar, a composer that shows each channel's character count and
      image count (using `shared/` limits), and a status view.
    - Reads and writes files through the GitHub API. Image uploads are commits
@@ -365,10 +365,10 @@ Explorer), exchanged for a Page token.
    - Styled with UnoCSS through its Nuxt module (`@unocss/nuxt`).
    - Hosted free. Leaning towards Cloudflare, where the clock Worker already
      runs (see [Risks #3](#risks-and-open-questions)), with R2 for video
-     uploads. Open (Dec 6): either the clock Worker also serves Nuxt's static
-     SPA build and we write the GitHub login ourselves, or Nuxt deploys as
-     its own Worker through Nitro (`nuxt-auth-utils` for login) and the clock
-     stays separate or moves in. Decide when building this step.
+     uploads. Decided (Dec 6): Nuxt deploys as its own Worker through Nitro,
+     as a SPA with server routes; the clock stays separate. Login is a GitHub
+     App limited to this repo, through `nuxt-auth-utils`. Setup in
+     [`ui.md`](ui.md).
    - Shows the clock's status (asked for Dec 6): when the next run is set
      for, when the publisher last reported, and whether the last dispatch
      worked, with GitHub's error if not. `GET /api/wake` already returns all
@@ -511,6 +511,15 @@ Clock Worker (Risks #3):
       at 15:34:32 and all seven by 15:35:36
 - [ ] Once it's reliable, run the backup cron less often
 
+UI (step 4):
+
+- [x] UnoCSS, placeholder pages and the GitHub login (tested against a fake
+      GitHub)
+- [x] GitHub App registered, UI deployed to
+      `tecpoyotl-ui.mytypeofradio.workers.dev`, login checked there (Dec 6)
+- [ ] Calendar, composer and status view (with the clock's state)
+- [ ] Image uploads to `media/`; video uploads to R2
+
 Waiting on the user:
 
 - [x] Push the repo to a public GitHub repo
@@ -551,7 +560,7 @@ Waiting on the user:
    - **Its own Worker entry, not Nitro's `cloudflare_module` preset.** The
      clock doesn't need Nuxt, so it shouldn't wait for Nuxt or break with
      it, and a Durable Object class is plain Cloudflare code this way.
-     How the UI is hosted is decided in step 4.
+     The UI is a separate Worker too (step 4).
 
    The publisher reports with `pnpm publisher:wake` (`nextWake` in
    `publisher/due.ts`), as the last step of `publish.yml` and from

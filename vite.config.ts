@@ -14,7 +14,7 @@ const ignored = [
 
 export default defineConfig({
   test: {
-    include: ['publisher/**/*.test.ts', 'shared/**/*.test.ts', 'worker/**/*.test.ts'],
+    include: ['{publisher,server,shared,worker}/**/*.test.ts'],
   },
   lint: {
     ignorePatterns: ignored,

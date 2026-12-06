@@ -18,13 +18,15 @@
     "validate": "tsx publisher/validate.ts",
     "publisher:wake": "tsx publisher/wake.ts",
     "worker:dev": "wrangler dev -c worker/wrangler.jsonc",
-    "worker:deploy": "wrangler deploy -c worker/wrangler.jsonc"
+    "worker:deploy": "wrangler deploy -c worker/wrangler.jsonc",
+    "ui:deploy": "nuxt build && wrangler deploy -c .output/server/wrangler.json"
   },
   "dependencies": {
     "@atproto/api": "^0.33.0",
-    "nuxt": "^4.5.1",
+    "nuxt": "^4.7.1",
+    "nuxt-auth-utils": "^0.6.2",
     "sharp": "^0.35.6",
-    "vue": "^3.5.40",
+    "vue": "^3.5.47",
     "vue-router": "^5.2.0",
     "yaml": "^2.9.1",
     "zod": "^4.4.3"
@@ -32,8 +34,10 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261203.1",
     "@types/node": "^26.6.11",
+    "@unocss/nuxt": "^66.13.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
+    "unocss": "^66.13.1",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
     "vite-plus": "^1.9.0",
     "vue-tsc": "^3.3.9",

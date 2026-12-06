@@ -15,14 +15,14 @@ Instagram.
 first; its **Progress** section says what's done. Step 1 (repo format,
 publisher, the four direct adapters, both workflows), step 2 (the Buffer
 adapter), step 3 (video from https URLs) and the clock Worker (Risks #3)
-are built; step 4 is the UI.
+are built; step 4, the UI, has its login and empty pages (`docs/ui.md`).
 New people start at [`docs/onboarding.md`](docs/onboarding.md); keep it in
 step with the README and the plan when either changes.
 
 ## Stack
 
 - Publisher: TypeScript under `publisher/`, run with Node (`tsx`) in GitHub Actions
-- Nuxt 4 scaffold kept for the UI (step 4 of the plan); UnoCSS for styling then
+- UI: Nuxt 4 SPA (`ssr: false`), UnoCSS, `nuxt-auth-utils`; its own Cloudflare Worker
 - Zod for validation (`shared/`, shared by publisher and UI)
 - TypeScript strict; pnpm package manager (version in `packageManager`)
 - Node pinned in `.node-version` (Vite+ uses it locally; both workflows read it)
@@ -47,6 +47,7 @@ override in `pnpm-workspace.yaml` and keeps its own CLI (`nuxt dev`/`build`).
 | `pnpm publisher`          | Real publisher run: publishes due posts and commits + pushes `status/`. Normally only CI runs this           |
 | `pnpm publisher:wake`     | Sends the next due moment to the clock Worker (`--state` shows its state). Run by both workflows             |
 | `pnpm worker:deploy`      | Deploys the clock Worker (`worker/`) with Wrangler. `pnpm worker:dev` runs it locally                        |
+| `pnpm ui:deploy`          | Builds the UI and deploys it as the `tecpoyotl-ui` Worker                                                    |
 
 Always run `pnpm check` and `pnpm test` after making changes (`pnpm build` too
 if Nuxt code changed). Run `pnpm fmt` before committing.
@@ -101,6 +102,10 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
   `src/index.ts` (Durable Object, entry). `publisher/wake.ts` sends it
   `nextWake` (`due.ts`). Setup and secrets: `worker/README.md`. Its own
   `tsconfig.json` (workers types), referenced from the root.
+- `app/` — UI pages. `server/` — its server routes: `routes/auth/github.get.ts`
+  (login), `utils/github.ts` (`canPush`, who may log in). Route middleware only
+  redirects; every server route with data must call `requireUserSession`.
+  Import h3-style helpers from `nuxt/server`. Setup: `docs/ui.md`.
 - `.github/workflows/publish.yml` — dispatched by the clock, cron every 5
   minutes as backup, plus a manual run with a `dry_run` input; `contents:
   write`, one run at a time. Its last step runs `publisher:wake --after-run`.
@@ -133,7 +138,8 @@ stored errors), to `.env.example` and to the `env` of `publish.yml`.
 - One-off scripts that use credentials go outside the repo (a scratch dir),
   run with `pnpm exec tsx --env-file=.env <script>.mts`, print whitelisted
   fields only and mask every env value in their output.
-- `.env` holds only the publisher's vars (those in `.env.example`). The
+- `.env` holds only the vars in `.env.example` (the publisher's and the UI's
+  `NUXT_*`; the deployed UI has its own copies in Cloudflare). The clock
   Worker's secrets (`WAKE_SECRET`, `DISPATCH_TOKEN`) live in Cloudflare
   (`wrangler secret put`); `WAKE_SECRET` also in GitHub Secrets and `.env`.
   Renewing the Threads token needs only the current token (see "Secrets and config" in

@@ -12,8 +12,8 @@ small Cloudflare Worker (the clock, in `worker/`), finds posts that are due and 
 Mastodon, Facebook Page and Threads directly, and LinkedIn page, X and
 Instagram through Buffer. It records the result per channel in `status/`.
 There's no database and no server of our own: the repo is the app, and the
-Worker only holds an alarm. A web UI (step 4) is
-next.
+Worker only holds an alarm. A web UI (step 4) has
+started.
 
 ## Read this first (about 30 minutes)
 
@@ -95,8 +95,8 @@ what each platform's API calls look like, without touching a real account.
 **Step 4, the Nuxt UI**, is the open work: GitHub login for the two of us, a
 calendar, a composer with live character and image counts (from `shared/`),
 and a status view. It reads and writes the same files through the GitHub
-API. See step 4 under **Build order** in the plan. `app/` holds only the
-scaffold so far.
+API. See step 4 under **Build order** in the plan. So far it has the
+login and empty pages ([`ui.md`](ui.md)).
 
 Smaller open items are under **Progress** and **Risks and open questions**
 in the plan.
