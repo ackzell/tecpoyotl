@@ -494,8 +494,33 @@ Waiting on the user:
    seven channels from a `schedule` run, 30 minutes after its 09:00 time. But
    in the 11 hours after the first scheduled run, GitHub started only 2 of
    the roughly 130 runs `*/5` asks for (00:57 and 08:29 UTC). A post can go
-   out hours late. If that matters, an outside scheduler can start the
-   workflow through the API instead.
+   out hours late. Runs start whether or not posts are queued, so
+   `gh run list --workflow publish.yml --event schedule` shows whether it
+   has settled. Two alternatives are under discussion (none chosen); both
+   use the `publishAt` times we already know, and both keep the cron as a
+   backup:
+   - **Waker (GitHub only).** A workflow started on push to `posts/` and
+     after each publish run works out the next due moment (next `publishAt`,
+     or 5 minutes if a retry, video or stuck entry is waiting). It sleeps
+     until then and dispatches `publish.yml`, or sleeps 5h50m and dispatches
+     itself (jobs stop at 6 h). `cancel-in-progress` means each push replaces
+     the sleeper, so edits and deletes need no extra code. `GITHUB_TOKEN`
+     can send `workflow_dispatch`, so no PAT is needed. Downsides: a runner
+     sleeps for hours while posts are queued, and if the chain breaks, it
+     stays broken until the next push or run.
+   - **Cloudflare as the clock.** The same "next due" value is POSTed to a
+     small Worker (free plan). Every minute, its cron checks the value (or a
+     Durable Object alarm fires at that moment) and dispatches `publish.yml`
+     with a fine-grained PAT (this repo, Actions: write). It's steadier and
+     nothing sits idle, but it adds a second account and a token that
+     expires. If it fails, we fall back to the cron: posts go out late, never
+     twice. The publisher stays on Actions; moving it into Workers would mean
+     a rewrite (no `sharp`, no git checkout, 128 MB memory, 50 subrequests
+     per run).
+
+   Either way, the "next due" logic must reuse `findDue`/`findStuck`. Once
+   the cron is only a backup, it can run less often.
+
 4. **Timing is loose.** GitHub's scheduled runs fire at most every 5 minutes
    and are often 10–30 minutes late. That's fine for social posts, but not for
    anything that must go out at an exact minute.
