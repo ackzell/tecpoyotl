@@ -351,7 +351,9 @@ not as silently missed posts.
    - Reads and writes files through the GitHub API. Image uploads are commits
      to `media/`; video uploads go to the step 3 storage.
    - Styled with UnoCSS through its Nuxt module (`@unocss/nuxt`).
-   - Hosted free on Vercel or Netlify.
+   - Hosted free. Leaning towards a Cloudflare Worker that also runs the
+     publish clock and the R2 video uploads (see
+     [Risks #3](#risks-and-open-questions)); Vercel or Netlify otherwise.
 
 ### Optional: authoring help in the editor
 
@@ -496,9 +498,125 @@ Waiting on the user:
    the roughly 130 runs `*/5` asks for (00:57 and 08:29 UTC). A post can go
    out hours late. Runs start whether or not posts are queued, so
    `gh run list --workflow publish.yml --event schedule` shows whether it
-   has settled. Two alternatives are under discussion (none chosen); both
-   use the `publishAt` times we already know, and both keep the cron as a
-   backup:
+   has settled. Nothing is built yet. Each option below uses the `publishAt`
+   times we already know and keeps the cron as a backup. **Leaning towards
+   one Cloudflare Worker** (discussed Dec 6), since step 4 needs a host for
+   the UI anyway:
+   - **One Cloudflare Worker for the clock, the UI and video (leading).** A
+     single Worker with static assets on the free plan. It serves the UI as
+     a single-page app (`ssr: false`), runs its API routes and has a cron
+     trigger, with an R2 bucket bound to it. Pages Functions have no cron
+     triggers, and Cloudflare recommends Workers with static assets for new
+     full-stack apps, so it's a Worker, not a Pages project. Nuxt deploys
+     there with Nitro's `cloudflare_module` preset, which can also generate
+     the cron trigger from Nitro scheduled tasks. Its parts:
+
+     | Piece         | Job                                                                        |
+     | ------------- | -------------------------------------------------------------------------- |
+     | UI assets     | The Nuxt app, built as a single-page app                                   |
+     | `/api/auth/*` | GitHub login limited to our two accounts (OAuth token exchange)            |
+     | `/api/upload` | A presigned URL, so the browser uploads a video straight to R2             |
+     | `/api/wake`   | The publisher POSTs the next due moment here, with a shared secret         |
+     | Cron trigger  | Every minute: if that moment has passed, dispatch `publish.yml` with a PAT |
+     | R2 bucket     | Video storage, public through a custom domain or the Worker                |
+
+     GitHub stays the source of truth (posts, status, the publisher run,
+     platform secrets); Cloudflare holds the UI, the clock and video files.
+     If the Worker is down, the cron still publishes (late, never twice) and
+     posts can still be edited on github.com. Costs: a second account, a
+     fine-grained PAT (this repo, Actions: write) that expires, R2 API
+     credentials for presigning, a CORS rule on the bucket, and a public
+     address for the video files (see below).
+
+     Free-plan limits, checked Dec 6 against Cloudflare's docs
+     ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+     [R2 pricing](https://developers.cloudflare.com/r2/pricing/),
+     [presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/),
+     [public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/)):
+
+     | Limit         | Free plan                                          | What it means for us                                      |
+     | ------------- | -------------------------------------------------- | --------------------------------------------------------- |
+     | Requests      | 100,000 a day (resets at midnight UTC)             | Even if cron runs count, a minute cron is 1,440 a day     |
+     | CPU time      | 10 ms per request, and per cron run                | Fine for login, signing and the clock; no SSR             |
+     | Memory        | 128 MB                                             | Fine for the Worker; one reason the publisher stays put   |
+     | Subrequests   | 50 per invocation                                  | The clock makes one (the dispatch)                        |
+     | Cron triggers | 5 per account; cron runs get 15 min wall time      | We need one                                               |
+     | Worker size   | 64 MiB uncompressed, no compressed limit           | Not a concern                                             |
+     | Static assets | 20,000 files per version, 25 MiB per file          | Not a concern for the UI                                  |
+     | Request body  | 100 MB (set by the zone's plan)                    | Video can't go through the Worker; it goes straight to R2 |
+     | R2 storage    | 10 GB-month (Standard class)                       | Delete videos once every channel is done                  |
+     | R2 operations | 1 M Class A (writes), 10 M Class B (reads) a month | Far more than we need                                     |
+     | R2 egress     | Free                                               | Platforms can fetch each video as often as they like      |
+
+     Details that shape the build:
+
+     - **Presigned URLs** need R2 S3 API credentials (an access key and
+       secret stored in the Worker); the R2 binding can't make them. They
+       support browser `PUT` (no `POST` form uploads), last from 1 second to
+       7 days, work only on `<account>.r2.cloudflarestorage.com` (not on a
+       custom domain), and need a CORS rule on the bucket. Sign the
+       `Content-Type` and send the same one on upload.
+     - **Video URLs need a custom domain, or the Worker serves them.** The
+       free `r2.dev` URL "is rate-limited and should only be used for
+       development purposes", so platforms shouldn't fetch from it. An R2
+       custom domain must be a zone in the same Cloudflare account. We own
+       `mytypeof.dev`, but its DNS is on Google's nameservers
+       (`ns-cloud-e*.googledomains.com`, checked Dec 6), and the partial
+       (CNAME) setup that would leave it there is Business and Enterprise
+       only ([CNAME setup](https://developers.cloudflare.com/dns/zone-setups/partial-setup/)).
+       So, one of:
+       - **Serve video from the Worker (preferred, Dec 6)** at its
+         `workers.dev` address: a `/media/*` route that streams the object
+         from the R2 binding. No DNS changes. Checked Dec 6 against
+         [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
+         and [Use R2 from Workers](https://developers.cloudflare.com/r2/api/workers/workers-api-usage/):
+         - Response bodies have "No enforced limit", an HTTP request has no
+           duration limit while the client stays connected, and waiting on
+           R2 doesn't count toward the 10 ms CPU limit. Stream
+           `object.body` straight into the `Response` so the 128 MB memory
+           limit never matters.
+         - `Range` requests: pass `request.headers` as `get()`'s `range`
+           option (one byte range), answer `206` with a `Content-Range`
+           built from `object.range`, and `416` when R2's error ends in
+           `(10039)`. Set headers with `writeHttpMetadata`, `httpEtag` and
+           `Accept-Ranges: bytes`. Cloudflare's usage page has the example.
+         - Each fetch is one Worker request and one R2 read (Class B);
+           nothing is cached. Negligible at our volume.
+         - Cloudflare says `workers.dev` "is intended for personal or hobby
+           projects that aren't business-critical" and recommends a route
+           or custom domain for production. That fits us.
+         - **The one open risk:** `workers.dev` always runs Browser
+           Integrity Check, which "you cannot turn off", and clients it
+           dislikes get error 1010 before the Worker runs. Whether the
+           Meta, Buffer and Threads fetchers get through can only be
+           confirmed with a real video post (needs the user's go-ahead).
+           If one is blocked, move `mytypeof.dev`'s DNS to Cloudflare and
+           change the URLs; the post format doesn't change.
+       - **Move `mytypeof.dev`'s DNS to Cloudflare** (full setup, free):
+         copy every existing record (site, email) first, then change the
+         nameservers at the registrar. Video then lives at
+         `media.mytypeof.dev`, with Cloudflare's cache in front. The
+         fallback if Browser Integrity Check blocks a platform.
+
+       The Worker itself can live on `workers.dev` either way.
+
+     - **Where the Worker keeps the next due moment** isn't decided. Both
+       fit the free plan (checked Dec 6): Workers KV allows 100,000 reads
+       and 1,000 writes a day (one write per second to the same key) and is
+       eventually consistent, which is fine at minute precision
+       ([KV limits](https://developers.cloudflare.com/kv/platform/limits/)).
+       SQLite-backed Durable Objects are free too (100,000 requests and
+       100,000 rows written a day), and an alarm could fire at the exact
+       moment instead of a minute cron
+       ([DO pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)).
+     - **Cron changes take up to 15 minutes to propagate**, and scheduled
+       runs can be missed until they do. The cron page doesn't state a
+       minimum interval; its examples include every minute (`* * * * *`).
+
+     The publisher stays on Actions; moving it into Workers would mean a
+     rewrite (no `sharp`, no git checkout, 128 MB memory, 50 subrequests per
+     run).
+
    - **Waker (GitHub only).** A workflow started on push to `posts/` and
      after each publish run works out the next due moment (next `publishAt`,
      or 5 minutes if a retry, video or stuck entry is waiting). It sleeps
@@ -507,19 +625,29 @@ Waiting on the user:
      the sleeper, so edits and deletes need no extra code. `GITHUB_TOKEN`
      can send `workflow_dispatch`, so no PAT is needed. Downsides: a runner
      sleeps for hours while posts are queued, and if the chain breaks, it
-     stays broken until the next push or run.
-   - **Cloudflare as the clock.** The same "next due" value is POSTed to a
-     small Worker (free plan). Every minute, its cron checks the value (or a
-     Durable Object alarm fires at that moment) and dispatches `publish.yml`
-     with a fine-grained PAT (this repo, Actions: write). It's steadier and
-     nothing sits idle, but it adds a second account and a token that
-     expires. If it fails, we fall back to the cron: posts go out late, never
-     twice. The publisher stays on Actions; moving it into Workers would mean
-     a rewrite (no `sharp`, no git checkout, 128 MB memory, 50 subrequests
-     per run).
+     stays broken until the next push or run. It solves timing only; the UI
+     and video would still need a home.
+   - **Our own server.** A small VM that runs `pnpm publisher` itself
+     (system cron every minute, or a loop that sleeps until the next
+     `publishAt`) from a clone with a deploy key, serves video over HTTPS and
+     could host the UI. Posts stay files in Git; the old Postgres backend
+     isn't needed (it never had a clock either: `POST /api/cron/publish`
+     waited for an outside caller). Downsides: we run the machine (updates,
+     TLS, disk, backups), every platform token lives on it, and if it dies
+     nothing posts and nothing warns us. Free VMs are limited: Oracle's
+     Always Free reclaims idle instances, and Google's e2-micro has too
+     little free egress for video. Running it next to the GitHub cron
+     bypasses the workflow's `concurrency` group, so the claim commit would
+     be the only guard against two runners; check that before relying on
+     it. Worth it only if we also want what Workers can't do: long jobs, or
+     renewing tokens without a PAT that writes secrets.
+   - **Ruled out:** Vercel Hobby (cron once a day), Netlify (scheduled
+     functions stop at 30 s), and native scheduling on the platforms
+     (Bluesky and Threads have none).
 
-   Either way, the "next due" logic must reuse `findDue`/`findStuck`. Once
-   the cron is only a backup, it can run less often.
+   Whichever we pick, the "next due" logic must reuse `findDue`/`findStuck`,
+   e.g. as a `pnpm publisher:next-wake` command. Once the cron is only a
+   backup, it can run less often.
 
 4. **Timing is loose.** GitHub's scheduled runs fire at most every 5 minutes
    and are often 10–30 minutes late. That's fine for social posts, but not for
@@ -528,7 +656,13 @@ Waiting on the user:
    renewing by hand gets annoying.
 6. **Where video lives.** Decided Dec 5: any https URL. Local clips need
    somewhere public first; an R2 script can be added if the podcast host's
-   URLs aren't enough.
+   URLs aren't enough. A Google Drive direct-download link worked for the
+   42 s test clip, but for larger files (roughly over 100 MB) Drive serves a
+   virus-scan warning page instead of the file, so it suits short clips only.
+   If we go with the Cloudflare Worker from #3, R2 becomes the place for
+   video and the UI uploads to it; the public video URLs then need a domain
+   of ours on Cloudflare, since `r2.dev` is rate-limited and meant for
+   development only.
 7. **Meta and GitHub image URLs.** Verified Dec 5: Facebook and Threads
    accept them.
 8. **Authoring help in the editor.** Open: whether to add it before the UI,
