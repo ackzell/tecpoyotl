@@ -490,9 +490,12 @@ Waiting on the user:
    in public repos after 60 days with no activity. Our own commits count as
    activity, so this only matters if we stop posting for two months. If it
    happens, re-enable the workflow in the Actions tab.
-3. **The cron hadn't fired by Dec 5.** Every publish run so far was started by
-   hand; GitHub can take a while to start a new repo's schedule. If it still
-   doesn't run, push a change to `publish.yml` to re-register it.
+3. **The cron fires rarely.** It works: the Dec 6 test post went out on all
+   seven channels from a `schedule` run, 30 minutes after its 09:00 time. But
+   in the 11 hours after the first scheduled run, GitHub started only 2 of
+   the roughly 130 runs `*/5` asks for (00:57 and 08:29 UTC). A post can go
+   out hours late. If that matters, an outside scheduler can start the
+   workflow through the API instead.
 4. **Timing is loose.** GitHub's scheduled runs fire at most every 5 minutes
    and are often 10–30 minutes late. That's fine for social posts, but not for
    anything that must go out at an exact minute.
