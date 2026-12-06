@@ -119,7 +119,8 @@ out without posting, run the workflow by hand with **Dry run** checked.
    date, and the Buffer channel IDs for LinkedIn, X and Instagram. It's
    public: never put a token in it.
 
-**Renewing the Threads token:** it lasts about 60 days. After renewing it,
+**Renewing the Threads token:** it lasts 60 days and renews with one API
+call (see "Secrets and config" in `docs/plan.md`). After renewing it,
 update the `THREADS_TOKEN` secret and set `threads.tokenExpires` in
 `tecpoyotl.config.json`. Validate (which also runs daily) warns 7 days before
 that date and fails once it has passed.

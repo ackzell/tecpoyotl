@@ -119,10 +119,9 @@ stored errors), to `.env.example` and to the `env` of `publish.yml`.
 - One-off scripts that use credentials go outside the repo (a scratch dir),
   run with `pnpm exec tsx --env-file=.env <script>.mts`, print whitelisted
   fields only and mask every env value in their output.
-- Besides the publisher's vars, `.env` holds `FACEBOOK_USER_TOKEN`,
-  `FACEBOOK_APP_ID`/`_SECRET` and `THREADS_APP_ID`/`_SECRET`, for renewing
-  tokens by hand. They are not GitHub Secrets and the publisher doesn't read
-  them.
+- `.env` holds only the publisher's vars (those in `.env.example`). Renewing
+  the Threads token needs only the current token (see "Secrets and config" in
+  `docs/plan.md`).
 
 ## Testing
 

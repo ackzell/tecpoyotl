@@ -292,12 +292,22 @@ Non-secret values go in a committed config file: Mastodon instance URL,
 Facebook page ID, Threads user ID, and Buffer channel IDs for LinkedIn, X and
 Instagram. The repo is public, so this file must never hold a token.
 
-**Renewing the Threads token by hand:** long-lived Threads tokens last about
-60 days (check this before building). When you renew the token, also set
-`threads.tokenExpires` in `tecpoyotl.config.json`. The publisher warns in the run
-summary when expiry is 7 days away or less, and the validate workflow fails
-once the date has passed. That way an expired token shows up as a red check,
-not as silently missed posts.
+**Renewing the Threads token by hand:** long-lived Threads tokens last 60
+days. Renewing needs no Meta dashboard and no app secret, only the current
+token, which must be at least 24 hours old and not yet expired:
+`GET https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token=<current token>`
+returns a new token good for another 60 days (the response holds the token,
+so run it in your own terminal). Put it in the `THREADS_TOKEN` secret and
+`.env`, and set `threads.tokenExpires` in `tecpoyotl.config.json`. The
+publisher warns in the run summary when expiry is 7 days away or less, and
+the validate workflow fails once the date has passed. That way an expired
+token shows up as a red check, not as silently missed posts.
+
+**The Facebook Page token** doesn't expire, but it stops working if the
+account's password changes, the Meta app is removed or its permissions are
+revoked. Nothing warns ahead of time; Facebook posts fail and show as
+`failed` in `status/`. A new one comes from a fresh user token (Graph API
+Explorer), exchanged for a Page token.
 
 ## Build order
 
