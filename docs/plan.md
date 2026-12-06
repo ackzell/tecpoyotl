@@ -4,8 +4,9 @@ Started Dec 5, 2026. Steps 1–3 are built, and so is the clock Worker that
 starts publish runs on time (Risks #3; live since Dec 6). Step 4
 (the UI) has started: login and empty pages.
 
-Posts live as markdown files in Git and a GitHub Actions cron publishes them.
-There is no database and no server.
+Posts live as markdown files in Git and a GitHub Actions workflow publishes
+them, started by the clock Worker with a cron as backup. There is no database
+and no server of our own.
 
 **Reading guide.** For the big picture read [Decisions](#decisions),
 [Architecture](#architecture), [Build order](#build-order) and
@@ -22,10 +23,10 @@ code exists any more.
 | ----------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Where posts live              | One markdown file per post, in this repo                                                     | A few posts a week needs no database. Usable from github.com with no UI. Nothing to host or secure. Edit history for free.        |
 | Where status lives            | Separate JSON files under `status/`, written only by the bot                                 | Bot commits never touch files people edit, so pushes don't conflict                                                               |
-| What runs the publisher       | A TypeScript script on a GitHub Actions cron                                                 | No server to host. Keys live in GitHub Secrets.                                                                                   |
+| What runs the publisher       | A TypeScript script on GitHub Actions, started by the clock Worker; cron as backup           | No server to host. Keys live in GitHub Secrets.                                                                                   |
 | Personal LinkedIn profile     | Dropped                                                                                      | The LinkedIn page goes through Buffer. Renewing LinkedIn OAuth tokens is awkward without a server.                                |
 | Postgres, Drizzle, API routes | Removed                                                                                      | Replaced by files in Git                                                                                                          |
-| UI                            | Nuxt, built last (step 4)                                                                    | It edits the same files through the GitHub API                                                                                    |
+| UI                            | Nuxt SPA on its own Cloudflare Worker, built last (step 4). Login through a GitHub App       | It edits the same files through the GitHub API                                                                                    |
 | Repo visibility               | Public                                                                                       | Actions minutes are free, so the cron can run every 5 minutes. Scheduled posts are visible before they go out; we accept that.    |
 | Links                         | A preview card where the platform supports attaching one; otherwise the URL goes in the text | Cards look better than a bare URL                                                                                                 |
 | Media                         | Images in steps 1–2; video is its own step (3), before the UI                                | Instagram needs images from the start. Video matters, but every platform handles it differently and it needs storage outside Git. |
@@ -49,7 +50,8 @@ code exists any more.
 flowchart TD
     UI["Nuxt dashboard (step 4)<br/>calendar, composer, status"] -- commits via GitHub API --> Posts
     GH["Edit on github.com<br/>(steps 1–3)"] --> Posts
-    Posts["posts/*.md<br/>written by people"] -- read --> Cron["GitHub Actions cron<br/>publisher script"]
+    Clock["Clock Worker<br/>(cron as backup)"] -- starts when a post is due --> Cron
+    Posts["posts/*.md<br/>written by people"] -- read --> Cron["GitHub Actions<br/>publisher script"]
     Cron -- commits --> Status["status/*.json<br/>written by the bot"]
     Status -- read --> Cron
     Status -- read --> UI
@@ -69,13 +71,15 @@ publisher/
   publish.ts               orchestration, ported from server/utils/publish.ts
   adapters/                one file per adapter + registry.ts + types.ts
 .github/workflows/
-  publish.yml              cron: runs the publisher
+  publish.yml              runs the publisher (started by the clock; cron as backup)
+  wake.yml                 on push: tells the clock when the next post is due
   validate.yml             on push: validates every post file
-app/                       Nuxt UI (step 4)
+app/, server/              Nuxt UI (step 4) and its server routes; see ui.md
+worker/                    the clock Worker; see worker/README.md
 ```
 
-Nuxt 4 auto-imports `shared/` into both app and server code, so the composer
-and the publisher use the same schema and character limits. The publisher runs
+The UI imports the same `shared/` code as the publisher (`#shared/...`), so
+the composer uses the same schema and character limits. The publisher runs
 with `tsx`.
 
 ## Post format
@@ -287,8 +291,12 @@ Safeguards:
 
 ## Secrets and config
 
-GitHub Secrets: `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`, `MASTODON_TOKEN`,
-`FACEBOOK_PAGE_TOKEN`, `THREADS_TOKEN`, `BUFFER_API_KEY`.
+| Where                      | Secrets                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Secrets             | `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`, `MASTODON_TOKEN`, `FACEBOOK_PAGE_TOKEN`, `THREADS_TOKEN`, `BUFFER_API_KEY`, `WAKE_SECRET` |
+| Worker `tecpoyotl` (clock) | `WAKE_SECRET` (same value as in GitHub), `DISPATCH_TOKEN`                                                                           |
+| Worker `tecpoyotl-ui`      | `NUXT_OAUTH_GITHUB_CLIENT_ID`, `NUXT_OAUTH_GITHUB_CLIENT_SECRET`, `NUXT_APP_SECRET`                                                 |
+| Local `.env` (optional)    | Only what you need, from `.env.example`                                                                                             |
 
 Non-secret values go in a committed config file: Mastodon instance URL,
 Facebook page ID, Threads user ID, and Buffer channel IDs for LinkedIn, X and
@@ -713,9 +721,9 @@ Waiting on the user:
    e.g. as a `pnpm publisher:next-wake` command. Once the cron is only a
    backup, it can run less often.
 
-4. **Timing is loose.** GitHub's scheduled runs fire at most every 5 minutes
-   and are often 10–30 minutes late. That's fine for social posts, but not for
-   anything that must go out at an exact minute.
+4. **Timing is loose without the clock.** With it, posts start within seconds
+   of `publishAt`. If the clock is down, they wait for GitHub's cron, which can
+   be hours late (#3).
 5. **Automatic Threads token renewal.** Deferred; we'll revisit it once
    renewing by hand gets annoying.
 6. **Where video lives.** Decided Dec 5: any https URL. Local clips need

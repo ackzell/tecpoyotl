@@ -23,6 +23,8 @@ read, in which order, and how to try things safely.
 | This README                                | Scheduling posts and running the project                      |
 | [`docs/onboarding.md`](docs/onboarding.md) | Joining the project: reading order, first steps, the rules    |
 | [`AGENTS.md`](AGENTS.md)                   | Code layout, commands, conventions (for people and AI agents) |
+| [`docs/ui.md`](docs/ui.md)                 | The web UI: routes, login, running it, deploying it           |
+| [`worker/README.md`](worker/README.md)     | The clock Worker: how it works, setup, deploying it           |
 | [`docs/plan.md`](docs/plan.md)             | Why it's built this way, what's done, what's next             |
 
 ## Scheduling a post
@@ -122,6 +124,8 @@ out without posting, run the workflow by hand with **Dry run** checked.
    Worker's `wakeUrl`. It's public: never put a token in it.
 4. Set up the clock Worker on Cloudflare and add the `WAKE_SECRET` secret:
    see [`worker/README.md`](worker/README.md).
+5. Set up the web UI (a GitHub App and a second Worker): see
+   [`docs/ui.md`](docs/ui.md).
 
 **Renewing the Threads token:** it lasts 60 days and renews with one API
 call (see "Secrets and config" in `docs/plan.md`). After renewing it,
@@ -140,6 +144,7 @@ pnpm check            # format, lint, type check
 pnpm test             # unit tests (never call real APIs)
 pnpm validate         # check posts, status files and config
 pnpm publisher:dry    # what is due right now; calls no API, writes nothing
+pnpm dev              # the web UI at http://localhost:3000 (login setup: docs/ui.md)
 ```
 
 Needs Node and [pnpm](https://pnpm.io/installation). Node is pinned in
@@ -150,3 +155,16 @@ For local runs against real accounts, copy `.env.example` to `.env` and fill
 it in.
 Credentials are never committed: the repo is public. See
 [`AGENTS.md`](AGENTS.md) for the code layout.
+
+### Deploying
+
+| Part                        | Goes live                     |
+| --------------------------- | ----------------------------- |
+| Posts, publisher, workflows | On push to `main`             |
+| Web UI (`tecpoyotl-ui`)     | By hand: `pnpm ui:deploy`     |
+| Clock (`tecpoyotl`)         | By hand: `pnpm worker:deploy` |
+
+Both Workers run on the podcast's Cloudflare account, so deploying needs
+access to it and `pnpm exec wrangler login` once. Wrangler comes with
+`pnpm install`. Deploys send your local files, so deploy from an up-to-date
+`main`.

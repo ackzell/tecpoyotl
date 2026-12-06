@@ -12,8 +12,8 @@ small Cloudflare Worker (the clock, in `worker/`), finds posts that are due and 
 Mastodon, Facebook Page and Threads directly, and LinkedIn page, X and
 Instagram through Buffer. It records the result per channel in `status/`.
 There's no database and no server of our own: the repo is the app, and the
-Worker only holds an alarm. A web UI (step 4) has
-started.
+clock only holds an alarm. A web UI (step 4) has started; it's a second,
+separate Worker.
 
 ## Read this first (about 30 minutes)
 
@@ -30,8 +30,8 @@ started.
 
 - **Everything posts for real.** The channels are the podcast's real
   accounts. A post pushed to `main` with a `publishAt` in the past (or one
-  that comes due) and without `draft: true` goes out within about 5–30
-  minutes. To try things, use `draft: true`, leave out `publishAt`, or
+  that comes due) and without `draft: true` goes out within
+  a minute or two. To try things, use `draft: true`, leave out `publishAt`, or
   run **Publish** by hand with **Dry run** checked.
 - **The repo is public.** Scheduled posts and images are visible as soon as
   they're pushed. Never commit a token, password or `.env`.
@@ -39,8 +39,12 @@ started.
   channel's entry so that channel is retried (see the README).
 - **Don't run `pnpm publisher` locally.** It's the real run: it posts and
   pushes. Use `pnpm publisher:dry`.
-- **You don't need any credentials.** The secrets live in GitHub Secrets.
-  Validation, tests and dry runs all work without them.
+- **You don't need any credentials to start.** Validation, tests and dry runs
+  all work without them. Only two things need some: logging in to the UI
+  locally, and deploying (both below). Where each secret lives is in the
+  plan's [Secrets and config](plan.md#secrets-and-config).
+- **Pushing doesn't deploy the Workers.** The UI and the clock go live only
+  when someone runs their deploy command.
 
 ## Try it without code
 
@@ -73,7 +77,17 @@ pnpm publisher:dry    # what is due right now; no API calls, writes nothing
 ```
 
 All of these should pass on a fresh clone. If one doesn't, tell us: that's
-a bug in the repo or in these docs.
+a bug in the repo or in these docs. Everything else, Wrangler included, comes
+with `pnpm install`; there's nothing to install globally.
+
+**The UI:** `pnpm dev` starts it at <http://localhost:3000>. The login page
+works right away. To get past it you need write access to the repo and the
+GitHub App's client ID and secret in `.env`: see
+[Run it locally](ui.md#run-it-locally).
+
+**Deploying** needs access to the podcast's Cloudflare account. Ask for an
+invite if you need it, then see [Deploying](../README.md#deploying). You
+don't need it to work on the code.
 
 ## Finding your way around the code
 
@@ -85,6 +99,7 @@ a bug in the repo or in these docs.
 | Which posts are due, retries  | `publisher/due.ts`                                |
 | How a platform is called      | `publisher/adapters/<channel>.ts` and its test    |
 | The workflows                 | `.github/workflows/` (publish, validate, wake)    |
+| The UI and its login          | `docs/ui.md`, then `app/pages/`, `server/`        |
 | The clock (when runs start)   | `worker/README.md`, then `worker/src/clock.ts`    |
 
 The adapter tests (`*.test.ts` next to each adapter) are a quick way to see
@@ -92,11 +107,10 @@ what each platform's API calls look like, without touching a real account.
 
 ## What's next
 
-**Step 4, the Nuxt UI**, is the open work: GitHub login for the two of us, a
-calendar, a composer with live character and image counts (from `shared/`),
+**Step 4, the Nuxt UI**, is the open work: a calendar, a composer with live character and image counts (from `shared/`),
 and a status view. It reads and writes the same files through the GitHub
-API. See step 4 under **Build order** in the plan. So far it has the
-login and empty pages ([`ui.md`](ui.md)).
+API. See step 4 under **Build order** in the plan. The GitHub
+login works and is live; the pages are empty ([`ui.md`](ui.md)).
 
 Smaller open items are under **Progress** and **Risks and open questions**
 in the plan.
