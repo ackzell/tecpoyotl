@@ -1,7 +1,7 @@
 # Tecpoyotl: plan
 
 Started Dec 5, 2026. Steps 1–3 are built, and so is the clock Worker that
-starts publish runs on time (Risks #3; built Dec 6, not yet deployed). Step 4
+starts publish runs on time (Risks #3; live since Dec 6). Step 4
 (the UI) is next.
 
 Posts live as markdown files in Git and a GitHub Actions cron publishes them.
@@ -369,6 +369,11 @@ Explorer), exchanged for a Page token.
      SPA build and we write the GitHub login ourselves, or Nuxt deploys as
      its own Worker through Nitro (`nuxt-auth-utils` for login) and the clock
      stays separate or moves in. Decide when building this step.
+   - Shows the clock's status (asked for Dec 6): when the next run is set
+     for, when the publisher last reported, and whether the last dispatch
+     worked, with GitHub's error if not. `GET /api/wake` already returns all
+     of it, but needs `WAKE_SECRET`, which must never reach the browser: the
+     server side reads it for logged-in users.
 
 ### Optional: authoring help in the editor
 
@@ -501,7 +506,9 @@ Clock Worker (Risks #3):
       `WAKE_SECRET` in the Worker, GitHub Secrets and `.env`;
       `DISPATCH_TOKEN` (fine-grained, Actions: Read and write) expires
       2027-12-06; `wakeUrl` in the config
-- [ ] Check with a real scheduled post that the dispatch starts on time
+- [x] Checked with a real scheduled post (Dec 6): due 15:34:00 UTC,
+      dispatched at 15:34:00.04, run created at 15:34:01, first channel out
+      at 15:34:32 and all seven by 15:35:36
 - [ ] Once it's reliable, run the backup cron less often
 
 Waiting on the user:

@@ -27,6 +27,8 @@ export const configSchema = z.strictObject({
    * reports the next due moment there; requests need `WAKE_SECRET`.
    */
   wakeUrl: z.url({ protocol: /^https$/ }).optional(),
+  /** When the Worker's `DISPATCH_TOKEN` expires (YYYY-MM-DD). Update it on renewal. */
+  dispatchTokenExpires: z.iso.date().optional(),
   /** Buffer channel IDs (from Buffer's `channels` query). */
   buffer: z
     .strictObject({
@@ -52,9 +54,13 @@ export function parseConfig(data: unknown): Config {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** Days until a YYYY-MM-DD date (negative once past), or undefined without one. */
+export function daysUntil(date: string | undefined, now: Date): number | undefined {
+  if (!date) return undefined
+  return Math.floor((Date.parse(`${date}T00:00:00Z`) - now.getTime()) / DAY_MS)
+}
+
 /** Days until the Threads token expires (negative once past), or undefined if unknown. */
 export function threadsTokenDaysLeft(config: Config, now: Date): number | undefined {
-  const expires = config.threads?.tokenExpires
-  if (!expires) return undefined
-  return Math.floor((Date.parse(`${expires}T00:00:00Z`) - now.getTime()) / DAY_MS)
+  return daysUntil(config.threads?.tokenExpires, now)
 }

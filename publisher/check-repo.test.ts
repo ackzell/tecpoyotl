@@ -71,6 +71,16 @@ describe('checkRepo', () => {
       expect.objectContaining({ level: 'error', message: expect.stringMatching(/has expired/) }),
     ])
   })
+
+  it("does the same for the clock Worker's GitHub token", () => {
+    write('tecpoyotl.config.json', '{ "dispatchTokenExpires": "2026-12-12" }')
+    const message = expect.stringMatching(/GitHub token .*dispatchTokenExpires/)
+    expect(checkRepo(root, now)).toEqual([expect.objectContaining({ level: 'warning', message })])
+    expect(checkRepo(root, new Date('2026-12-03T12:00:00Z'))).toEqual([])
+    expect(checkRepo(root, new Date('2026-12-13T12:00:00Z'))).toEqual([
+      expect.objectContaining({ level: 'error', message }),
+    ])
+  })
 })
 
 describe('formatAnnotations', () => {

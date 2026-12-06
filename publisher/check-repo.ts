@@ -1,4 +1,4 @@
-import { threadsTokenDaysLeft, type Config } from './config'
+import { daysUntil, type Config } from './config'
 import { loadConfig, loadPosts, readStatuses } from './repo'
 
 export interface Problem {
@@ -8,12 +8,12 @@ export interface Problem {
   message: string
 }
 
-/** Warn when the Threads token has this many days left, or fewer. */
-export const THREADS_WARN_DAYS = 7
+/** Warn when a token has this many days left, or fewer. */
+export const TOKEN_WARN_DAYS = 7
 
 /**
  * Everything `pnpm validate` checks: the config, every post, every status
- * file and the Threads token's expiry. Errors fail the check; warnings don't.
+ * file and the tokens' expiry dates. Errors fail the check; warnings don't.
  */
 export function checkRepo(root: string, now: Date): Problem[] {
   const problems: Problem[] = []
@@ -39,22 +39,27 @@ export function checkRepo(root: string, now: Date): Problem[] {
     problems.push({ level: 'error', file, message })
   }
 
-  const days = config && threadsTokenDaysLeft(config, now)
-  if (days !== undefined) {
-    const renew = 'Renew it and update `threads.tokenExpires`.'
-    if (days < 0) {
-      problems.push({
-        level: 'error',
-        file: 'tecpoyotl.config.json',
-        message: `The Threads token has expired. ${renew}`,
-      })
-    } else if (days <= THREADS_WARN_DAYS) {
-      problems.push({
-        level: 'warning',
-        file: 'tecpoyotl.config.json',
-        message: `The Threads token expires in ${days} day(s). ${renew}`,
-      })
-    }
+  const tokens = [
+    {
+      name: 'Threads token',
+      expires: config?.threads?.tokenExpires,
+      renew: 'Renew it and update `threads.tokenExpires`.',
+    },
+    {
+      name: "clock Worker's GitHub token",
+      expires: config?.dispatchTokenExpires,
+      renew: 'Renew it (see worker/README.md) and update `dispatchTokenExpires`.',
+    },
+  ]
+  for (const { name, expires, renew } of tokens) {
+    const days = daysUntil(expires, now)
+    if (days === undefined || days > TOKEN_WARN_DAYS) continue
+    const state = days < 0 ? 'has expired' : `expires in ${days} day(s)`
+    problems.push({
+      level: days < 0 ? 'error' : 'warning',
+      file: 'tecpoyotl.config.json',
+      message: `The ${name} ${state}. ${renew}`,
+    })
   }
 
   return problems

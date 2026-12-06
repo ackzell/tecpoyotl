@@ -58,8 +58,9 @@ the free plan.
    repository permission **Actions: Read and write**, nothing else. Then
    `pnpm exec wrangler secret put DISPATCH_TOKEN -c worker/wrangler.jsonc`
    and paste it. Note when it expires: when it does, dispatches fail (see
-   `lastDispatch`) and posts wait for the GitHub cron again. **The current
-   token (`tecpoyotl clock dispatch`) expires 2027-12-06.**
+   `lastDispatch`) and posts wait for the GitHub cron again. Put the
+   date in `dispatchTokenExpires` in `tecpoyotl.config.json`: Validate warns
+   7 days before it and fails once it has passed.
 5. **Point the publisher at it.** Add
    `"wakeUrl": "https://tecpoyotl.<subdomain>.workers.dev/api/wake"` to
    `tecpoyotl.config.json`, then commit and push.
