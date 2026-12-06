@@ -3,7 +3,8 @@
 > **[tek-poh-YOH-tl](https://nahuatl.wired-humanities.org/content/tecpoyotl)** in Nahuatl means "town crier, one who makes public announcements".
 
 Social post scheduler for a podcast. Posts are markdown files in this repo; a
-GitHub Actions cron publishes them when they're due.
+GitHub Actions workflow publishes them when they're due, started on time by a
+small Cloudflare Worker ([`worker/`](worker/README.md)), with a cron as backup.
 
 | Channel                                   | Runs on                  |
 | ----------------------------------------- | ------------------------ |
@@ -90,8 +91,9 @@ for the same check.
 
 ## What the bot does
 
-The **Publish** workflow runs every 5 minutes (GitHub often runs it 10–30
-minutes late). For each due post it claims the channels (writes `publishing`
+The **Publish** workflow is started by the clock Worker when a post is due
+(see [`worker/README.md`](worker/README.md)). Its 5-minute cron is the
+backup; GitHub runs it rarely, sometimes hours late. For each due post it claims the channels (writes `publishing`
 to `status/<id>.json`, commits, pushes), publishes, then commits the results:
 `success` with the post's URL, or `failed` with the error. A video the
 platform is still processing after about a minute is left as `processing`
@@ -116,8 +118,10 @@ out without posting, run the workflow by hand with **Dry run** checked.
    `.env.example` for where each comes from.
 3. Non-secret IDs go in `tecpoyotl.config.json`: the branch, the Mastodon
    instance URL, the Facebook Page ID, the Threads user ID and token expiry
-   date, and the Buffer channel IDs for LinkedIn, X and Instagram. It's
-   public: never put a token in it.
+   date, the Buffer channel IDs for LinkedIn, X and Instagram, and the clock
+   Worker's `wakeUrl`. It's public: never put a token in it.
+4. Set up the clock Worker on Cloudflare and add the `WAKE_SECRET` secret:
+   see [`worker/README.md`](worker/README.md).
 
 **Renewing the Threads token:** it lasts 60 days and renews with one API
 call (see "Secrets and config" in `docs/plan.md`). After renewing it,

@@ -1,5 +1,6 @@
 # Publishes due posts and commits their status to status/.
-# GitHub runs scheduled workflows at most every 5 minutes, often late.
+# The clock Worker (worker/) dispatches this when a post is due. The cron is
+# the backup: GitHub runs scheduled workflows rarely and late.
 name: Publish
 
 on:
@@ -54,3 +55,12 @@ jobs:
           else
             pnpm publisher
           fi
+      # Tells the clock Worker when to run next. Never fails the job.
+      - name: Wake
+        if: always() && inputs.dry_run != true
+        env:
+          WAKE_SECRET: ${{ secrets.WAKE_SECRET }}
+        run: |
+          # Pick up posts pushed during this run, so their times aren't overwritten.
+          git pull --ff-only --quiet || true
+          pnpm publisher:wake --after-run

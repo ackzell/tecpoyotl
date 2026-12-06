@@ -1,5 +1,6 @@
 {
   "branch": "main",
+  "wakeUrl": "https://tecpoyotl.mytypeofradio.workers.dev/api/wake",
   "mastodon": { "instanceUrl": "https://mastodon.online" },
   "facebook": { "pageId": "114707937245301" },
   "threads": { "userId": "29360209073640109", "tokenExpires": "2027-02-03" },

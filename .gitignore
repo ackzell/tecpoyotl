@@ -29,3 +29,7 @@ docs/tecpoyotl-collection/
 
 # TypeScript build-mode cache
 *.tsbuildinfo
+
+# Wrangler local state (worker:dev)
+.wrangler
+.dev.vars*

@@ -62,3 +62,30 @@ export function findStuck(statuses: ReadonlyMap<string, StatusFile>): StuckChann
   }
   return stuck
 }
+
+/** How long to wait before a run looks again at retries and videos still processing. */
+export const RECHECK_DELAY_MS = 5 * 60 * 1000
+
+/**
+ * When the publisher should next run, for the clock Worker; null when nothing
+ * is waiting. A future post wakes it at its `publishAt`. A post already due
+ * wakes it `dueDelayMs` from now: 0 when posts change (publish now), or
+ * `RECHECK_DELAY_MS` after a run, for retries and videos still processing.
+ * Stuck channels are never retried automatically, so they never wake it.
+ */
+export function nextWake(
+  posts: readonly Post[],
+  statuses: ReadonlyMap<string, StatusFile>,
+  now: Date,
+  dueDelayMs: number,
+): Date | null {
+  let next: number | null = null
+  for (const post of posts) {
+    if (isDraft(post)) continue
+    if (channelsToPublish(post, statuses.get(post.id) ?? {}).length === 0) continue
+    const publishAt = Date.parse(post.publishAt!)
+    const at = publishAt > now.getTime() ? publishAt : now.getTime() + dueDelayMs
+    if (next === null || at < next) next = at
+  }
+  return next === null ? null : new Date(next)
+}

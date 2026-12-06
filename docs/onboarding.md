@@ -7,11 +7,12 @@ accident.
 ## What this is, in one paragraph
 
 tecpoyotl schedules social posts for our podcast. A post is a markdown file
-in `posts/`. Every 5 minutes a GitHub Actions workflow (**Publish**) finds
-posts that are due and publishes them to up to seven channels: Bluesky,
+in `posts/`. A GitHub Actions workflow (**Publish**), started on time by a
+small Cloudflare Worker (the clock, in `worker/`), finds posts that are due and publishes them to up to seven channels: Bluesky,
 Mastodon, Facebook Page and Threads directly, and LinkedIn page, X and
 Instagram through Buffer. It records the result per channel in `status/`.
-There's no server or database: the repo is the app. A web UI (step 4) is
+There's no database and no server of our own: the repo is the app, and the
+Worker only holds an alarm. A web UI (step 4) is
 next.
 
 ## Read this first (about 30 minutes)
@@ -83,7 +84,8 @@ a bug in the repo or in these docs.
 | One publisher run             | `publisher/index.ts`, then `publisher/publish.ts` |
 | Which posts are due, retries  | `publisher/due.ts`                                |
 | How a platform is called      | `publisher/adapters/<channel>.ts` and its test    |
-| The workflows                 | `.github/workflows/publish.yml`, `validate.yml`   |
+| The workflows                 | `.github/workflows/` (publish, validate, wake)    |
+| The clock (when runs start)   | `worker/README.md`, then `worker/src/clock.ts`    |
 
 The adapter tests (`*.test.ts` next to each adapter) are a quick way to see
 what each platform's API calls look like, without touching a real account.

@@ -19,6 +19,7 @@ export const SECRET_ENV_NAMES = [
   'FACEBOOK_PAGE_TOKEN',
   'THREADS_TOKEN',
   'BUFFER_API_KEY',
+  'WAKE_SECRET',
 ] as const
 
 const MAX_ERROR_LENGTH = 500

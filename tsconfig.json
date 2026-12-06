@@ -16,6 +16,9 @@
     },
     {
       "path": "./publisher"
+    },
+    {
+      "path": "./worker"
     }
   ]
 }

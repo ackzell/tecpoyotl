@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { Post } from '../shared/post'
-import { channelsToPublish, findDue, findStuck } from './due'
+import { channelsToPublish, findDue, findStuck, nextWake } from './due'
 import type { StatusFile } from './status'
 
 const now = new Date('2026-12-12T16:00:00Z')
@@ -81,5 +81,54 @@ describe('findStuck', () => {
       ['a', { bluesky: { state: 'publishing', at: 't' }, x: { state: 'success', at: '' } }],
     ])
     expect(findStuck(statuses)).toEqual([{ postId: 'a', channel: 'bluesky', since: 't' }])
+  })
+})
+
+describe('nextWake', () => {
+  const delay = 5 * 60_000
+
+  it('returns null when nothing is waiting', () => {
+    const done: StatusFile = {
+      bluesky: { state: 'success', at: '' },
+      x: { state: 'success', at: '' },
+    }
+    const draft = post('draft', { publishAt: undefined })
+    expect(nextWake([], new Map(), now, delay)).toBeNull()
+    expect(nextWake([post('a'), draft], new Map([['a', done]]), now, delay)).toBeNull()
+  })
+
+  it('picks the earliest future publishAt', () => {
+    const posts = [
+      post('late', { publishAt: '2026-12-12T12:00:00-06:00' }), // 18:00 UTC
+      post('soon', { publishAt: '2026-12-12T16:30:00Z' }),
+    ]
+    expect(nextWake(posts, new Map(), now, delay)).toEqual(new Date('2026-12-12T16:30:00Z'))
+  })
+
+  it('wakes a post that is already due after the delay', () => {
+    const later = post('later', { publishAt: '2026-12-12T17:00:00Z' })
+    expect(nextWake([post('due'), later], new Map(), now, 0)).toEqual(now)
+    expect(nextWake([post('due'), later], new Map(), now, delay)).toEqual(
+      new Date(now.getTime() + delay),
+    )
+  })
+
+  it('wakes for retries and processing videos, not for stuck or used-up channels', () => {
+    const retry: StatusFile = {
+      bluesky: { state: 'success', at: '' },
+      x: { state: 'failed', at: '', attempts: 1 },
+    }
+    const processing: StatusFile = {
+      bluesky: { state: 'processing', at: '', processing: { jobId: 'j1' } },
+      x: { state: 'success', at: '' },
+    }
+    const stuck: StatusFile = {
+      bluesky: { state: 'publishing', at: '' },
+      x: { state: 'failed', at: '', attempts: 3 },
+    }
+    const after = new Date(now.getTime() + delay)
+    expect(nextWake([post('a')], new Map([['a', retry]]), now, delay)).toEqual(after)
+    expect(nextWake([post('a')], new Map([['a', processing]]), now, delay)).toEqual(after)
+    expect(nextWake([post('a')], new Map([['a', stuck]]), now, delay)).toBeNull()
   })
 })

@@ -22,6 +22,11 @@ export const configSchema = z.strictObject({
       tokenExpires: z.iso.date().optional(),
     })
     .optional(),
+  /**
+   * The clock Worker's wake endpoint (`https://…/api/wake`). The publisher
+   * reports the next due moment there; requests need `WAKE_SECRET`.
+   */
+  wakeUrl: z.url({ protocol: /^https$/ }).optional(),
   /** Buffer channel IDs (from Buffer's `channels` query). */
   buffer: z
     .strictObject({

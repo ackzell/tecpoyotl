@@ -1,0 +1,22 @@
+// The clock Worker. Deploy with `pnpm worker:deploy`; setup in worker/README.md.
+// Secrets (`wrangler secret put`, never here): WAKE_SECRET, DISPATCH_TOKEN.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "tecpoyotl",
+  // The podcast's account, "(( MtR ))" (not a personal one). Not a secret.
+  "account_id": "06f595c67bcb6c0ec632fe44a5db49c2",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "CLOCK", "class_name": "Clock" }],
+  },
+  // SQLite-backed, which the free plan requires.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Clock"] }],
+  "vars": {
+    "GITHUB_REPO": "ackzell/tecpoyotl",
+    "WORKFLOW": "publish.yml",
+    "REF": "main",
+  },
+  "observability": { "enabled": true },
+}

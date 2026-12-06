@@ -1,6 +1,8 @@
 # Tecpoyotl: plan
 
-Started Dec 5, 2026. Steps 1–3 are built; step 4 (the UI) is next.
+Started Dec 5, 2026. Steps 1–3 are built, and so is the clock Worker that
+starts publish runs on time (Risks #3; built Dec 6, not yet deployed). Step 4
+(the UI) is next.
 
 Posts live as markdown files in Git and a GitHub Actions cron publishes them.
 There is no database and no server.
@@ -361,9 +363,12 @@ Explorer), exchanged for a Page token.
    - Reads and writes files through the GitHub API. Image uploads are commits
      to `media/`; video uploads go to the step 3 storage.
    - Styled with UnoCSS through its Nuxt module (`@unocss/nuxt`).
-   - Hosted free. Leaning towards a Cloudflare Worker that also runs the
-     publish clock and the R2 video uploads (see
-     [Risks #3](#risks-and-open-questions)); Vercel or Netlify otherwise.
+   - Hosted free. Leaning towards Cloudflare, where the clock Worker already
+     runs (see [Risks #3](#risks-and-open-questions)), with R2 for video
+     uploads. Open (Dec 6): either the clock Worker also serves Nuxt's static
+     SPA build and we write the GitHub login ourselves, or Nuxt deploys as
+     its own Worker through Nitro (`nuxt-auth-utils` for login) and the clock
+     stays separate or moves in. Decide when building this step.
 
 ### Optional: authoring help in the editor
 
@@ -480,6 +485,25 @@ Step 3:
       and the Bluesky upload through `video.bsky.app`
 - [ ] Optional: R2 upload script for local video files
 
+Clock Worker (Risks #3):
+
+- [x] `nextWake` in `publisher/due.ts` and `pnpm publisher:wake` (sends the
+      next moment to `wakeUrl` with `WAKE_SECRET`; `--state` reads the
+      clock), with tests
+- [x] `worker/`: one Durable Object alarm that dispatches `publish.yml`;
+      `/api/wake` with a bearer secret; tested in Node against fakes, and
+      locally under `wrangler dev` (Dec 6: wake, alarm, failed dispatch
+      retried, clear)
+- [x] Workflows: wake step at the end of `publish.yml`, `wake.yml` on pushes
+      to `posts/` and `status/`
+- [x] Deployed (Dec 6) to the podcast's Cloudflare account `(( MtR ))`
+      (pinned by `account_id`) at `tecpoyotl.mytypeofradio.workers.dev`;
+      `WAKE_SECRET` in the Worker, GitHub Secrets and `.env`;
+      `DISPATCH_TOKEN` (fine-grained, Actions: Read and write) expires
+      2027-12-06; `wakeUrl` in the config
+- [ ] Check with a real scheduled post that the dispatch starts on time
+- [ ] Once it's reliable, run the backup cron less often
+
 Waiting on the user:
 
 - [x] Push the repo to a public GitHub repo
@@ -508,10 +532,24 @@ Waiting on the user:
    the roughly 130 runs `*/5` asks for (00:57 and 08:29 UTC). A post can go
    out hours late. Runs start whether or not posts are queued, so
    `gh run list --workflow publish.yml --event schedule` shows whether it
-   has settled. Nothing is built yet. Each option below uses the `publishAt`
-   times we already know and keeps the cron as a backup. **Leaning towards
-   one Cloudflare Worker** (discussed Dec 6), since step 4 needs a host for
-   the UI anyway:
+   has settled (recounted Dec 6, 15:00 UTC: still 2). Each option below uses
+   the `publishAt` times we already know and keeps the cron as a backup.
+   **Built (Dec 6): the clock part of the Cloudflare Worker option**, in
+   `worker/` (see [`worker/README.md`](../worker/README.md)). Two choices
+   differ from the option as first written below:
+   - **A Durable Object alarm, not KV and a minute cron.** The alarm fires at
+     the reported moment, so nothing polls. After a dispatch it sets a check
+     30 minutes later in case the run never reports back; a failed dispatch
+     is retried every 5 minutes.
+   - **Its own Worker entry, not Nitro's `cloudflare_module` preset.** The
+     clock doesn't need Nuxt, so it shouldn't wait for Nuxt or break with
+     it, and a Durable Object class is plain Cloudflare code this way.
+     How the UI is hosted is decided in step 4.
+
+   The publisher reports with `pnpm publisher:wake` (`nextWake` in
+   `publisher/due.ts`), as the last step of `publish.yml` and from
+   `wake.yml` on pushes to `posts/` or `status/`. The R2 parts below wait
+   for the UI. The option as discussed:
    - **One Cloudflare Worker for the clock, the UI and video (leading).** A
      single Worker with static assets on the free plan. It serves the UI as
      a single-page app (`ssr: false`), runs its API routes and has a cron

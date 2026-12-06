@@ -15,7 +15,10 @@
     "check": "vp check && vue-tsc -b --noEmit",
     "publisher": "tsx publisher/index.ts",
     "publisher:dry": "tsx publisher/index.ts --dry-run",
-    "validate": "tsx publisher/validate.ts"
+    "validate": "tsx publisher/validate.ts",
+    "publisher:wake": "tsx publisher/wake.ts",
+    "worker:dev": "wrangler dev -c worker/wrangler.jsonc",
+    "worker:deploy": "wrangler deploy -c worker/wrangler.jsonc"
   },
   "dependencies": {
     "@atproto/api": "^0.33.0",
@@ -27,12 +30,14 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
     "vite-plus": "^1.9.0",
-    "vue-tsc": "^3.3.9"
+    "vue-tsc": "^3.3.9",
+    "wrangler": "^4.171.0"
   },
   "packageManager": "pnpm@11.3.0"
 }

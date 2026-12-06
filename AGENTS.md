@@ -5,14 +5,17 @@ Guidance for AI coding agents working in this repo. Read this before making chan
 ## Project
 
 `tecpoyotl` — a social post scheduler for a podcast, used by two people.
-Posts are markdown files in this (public) repo; a GitHub Actions cron
-publishes them. Direct adapters cover Bluesky, Mastodon, Facebook Page and
-Threads; Buffer's API covers the LinkedIn page, X and Instagram.
+Posts are markdown files in this (public) repo; a GitHub Actions workflow
+publishes them, started on time by a Cloudflare Worker (`worker/`, the
+clock) with a cron as backup. Direct adapters cover Bluesky, Mastodon,
+Facebook Page and Threads; Buffer's API covers the LinkedIn page, X and
+Instagram.
 
 **The design and build order live in [`docs/plan.md`](docs/plan.md).** Read it
 first; its **Progress** section says what's done. Step 1 (repo format,
 publisher, the four direct adapters, both workflows), step 2 (the Buffer
-adapter) and step 3 (video from https URLs) are built; step 4 is the UI.
+adapter), step 3 (video from https URLs) and the clock Worker (Risks #3)
+are built; step 4 is the UI.
 New people start at [`docs/onboarding.md`](docs/onboarding.md); keep it in
 step with the README and the plan when either changes.
 
@@ -42,6 +45,8 @@ override in `pnpm-workspace.yaml` and keeps its own CLI (`nuxt dev`/`build`).
 | `pnpm validate`           | Checks posts, status files, config and the Threads token expiry. Exits 1 on errors. Run by `validate.yml`    |
 | `pnpm publisher:dry`      | Publisher dry run: prints what is due, calls no API, writes nothing. Reads `.env` if present                 |
 | `pnpm publisher`          | Real publisher run: publishes due posts and commits + pushes `status/`. Normally only CI runs this           |
+| `pnpm publisher:wake`     | Sends the next due moment to the clock Worker (`--state` shows its state). Run by both workflows             |
+| `pnpm worker:deploy`      | Deploys the clock Worker (`worker/`) with Wrangler. `pnpm worker:dev` runs it locally                        |
 
 Always run `pnpm check` and `pnpm test` after making changes (`pnpm build` too
 if Nuxt code changed). Run `pnpm fmt` before committing.
@@ -89,8 +94,17 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
 - `posts/` (people write; every `*.md` there is parsed as a post, so no
   README in it), `status/` (only the bot writes), `media/` (images, one folder
   per post). Each holds a `.gitkeep`.
-- `.github/workflows/publish.yml` — cron every 5 minutes plus a manual run
-  with a `dry_run` input; `contents: write`, one run at a time.
+- `worker/` — the clock: a Cloudflare Worker (own entry, not Nuxt) with one
+  Durable Object whose alarm dispatches `publish.yml` when a post is due.
+  `src/clock.ts` (alarm logic, dispatch; storage and fetch injected so it's
+  tested in Node), `src/handler.ts` (`/api/wake`, bearer `WAKE_SECRET`),
+  `src/index.ts` (Durable Object, entry). `publisher/wake.ts` sends it
+  `nextWake` (`due.ts`). Setup and secrets: `worker/README.md`. Its own
+  `tsconfig.json` (workers types), referenced from the root.
+- `.github/workflows/publish.yml` — dispatched by the clock, cron every 5
+  minutes as backup, plus a manual run with a `dry_run` input; `contents:
+  write`, one run at a time. Its last step runs `publisher:wake --after-run`.
+  `wake.yml` — `publisher:wake` on pushes to `posts/` or `status/` on main.
   `validate.yml` — `pnpm validate` on push, pull requests and daily. Secrets
   reach the publisher as env vars; add any new one to `publish.yml` too.
 
@@ -119,8 +133,10 @@ stored errors), to `.env.example` and to the `env` of `publish.yml`.
 - One-off scripts that use credentials go outside the repo (a scratch dir),
   run with `pnpm exec tsx --env-file=.env <script>.mts`, print whitelisted
   fields only and mask every env value in their output.
-- `.env` holds only the publisher's vars (those in `.env.example`). Renewing
-  the Threads token needs only the current token (see "Secrets and config" in
+- `.env` holds only the publisher's vars (those in `.env.example`). The
+  Worker's secrets (`WAKE_SECRET`, `DISPATCH_TOKEN`) live in Cloudflare
+  (`wrangler secret put`); `WAKE_SECRET` also in GitHub Secrets and `.env`.
+  Renewing the Threads token needs only the current token (see "Secrets and config" in
   `docs/plan.md`).
 
 ## Testing
