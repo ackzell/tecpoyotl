@@ -13,7 +13,7 @@ flowchart LR
 ```
 
 - `pnpm publisher:wake` works out the next moment from `posts/` and `status/`
-  (`nextWake` in `publisher/due.ts`): the earliest future `publishAt`, or soon
+  (`nextWake` in `shared/due.ts`): the earliest future `publishAt`, or soon
   for posts already due, retries and videos still processing. It POSTs
   `{ "at": "<ISO time>" | null }` to `wakeUrl` (in `tecpoyotl.config.json`)
   with `Authorization: Bearer <WAKE_SECRET>`. It never fails a job.

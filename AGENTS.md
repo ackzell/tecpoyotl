@@ -65,8 +65,7 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
 
 - `publisher/index.ts` — CLI entry. `publish.ts` — the run: claim (write
   `publishing`, commit, push), call adapters, commit results; I/O is injected
-  so it's tested with fake adapters. `due.ts` — due-post selection, retries
-  (`MAX_ATTEMPTS`), stuck `publishing` entries. `status.ts`, `config.ts`
+  so it's tested with fake adapters. `config.ts`
   (`tecpoyotl.config.json`, strict: non-secret IDs only), `repo.ts` (file I/O,
   media URLs), `git.ts` (commit, `pull --rebase`, push with retries),
   `summary.ts` (run summary markdown). `validate.ts` — the `pnpm validate`
@@ -85,12 +84,15 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
   byte limit with `sharp`; `opengraph.ts` reads a page's preview for link
   cards. Adapters use `context.fetch` so tests can pass `fakeFetch`
   (`fake-fetch.ts`) and never reach a real API.
-- `publisher/rollup.ts` — computes a post's overall state from its per-channel
+- `shared/rollup.ts` — computes a post's overall state from its per-channel
   states.
 - `publisher/tsconfig.json` — Node-only TS project, referenced from the root.
 - `shared/` — used by the publisher and the UI. `post.ts`: post file parsing
   (YAML 1.2, so `publishAt` stays a string) and the Zod schema. `channels.ts`:
-  the channel list and per-channel limits. `validate.ts`: each channel's
+  the channel list and per-channel limits. `due.ts`: due-post selection,
+  retries (`MAX_ATTEMPTS`), stuck `publishing` entries, `nextWake`.
+  `status.ts`: the status file schema. `status-view.ts`: what the UI's status
+  page shows, built from the files `/api/repo` returns. `validate.ts`: each channel's
   final text (link handling), length counting and the checks beyond the schema.
 - `posts/` (people write; every `*.md` there is parsed as a post, so no
   README in it), `status/` (only the bot writes), `media/` (images, one folder
@@ -141,7 +143,8 @@ stored errors), to `.env.example` and to the `env` of `publish.yml`.
 - `.env` holds only the vars in `.env.example` (the publisher's and the UI's
   `NUXT_*`; the deployed UI has its own copies in Cloudflare). The clock
   Worker's secrets (`WAKE_SECRET`, `DISPATCH_TOKEN`) live in Cloudflare
-  (`wrangler secret put`); `WAKE_SECRET` also in GitHub Secrets and `.env`.
+  (`wrangler secret put`); `WAKE_SECRET` also in GitHub Secrets and `.env`,
+  and on the UI Worker as `NUXT_WAKE_SECRET`.
   Renewing the Threads token needs only the current token (see "Secrets and config" in
   `docs/plan.md`).
 

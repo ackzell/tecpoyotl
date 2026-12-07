@@ -96,7 +96,7 @@ don't need it to work on the code.
 | The post format and its rules | `shared/post.ts`, `shared/validate.ts`            |
 | Per-channel limits            | `shared/channels.ts`                              |
 | One publisher run             | `publisher/index.ts`, then `publisher/publish.ts` |
-| Which posts are due, retries  | `publisher/due.ts`                                |
+| Which posts are due, retries  | `shared/due.ts`                                   |
 | How a platform is called      | `publisher/adapters/<channel>.ts` and its test    |
 | The workflows                 | `.github/workflows/` (publish, validate, wake)    |
 | The UI and its login          | `docs/ui.md`, then `app/pages/`, `server/`        |

@@ -2,7 +2,7 @@
 
 Started Dec 5, 2026. Steps 1–3 are built, and so is the clock Worker that
 starts publish runs on time (Risks #3; live since Dec 6). Step 4
-(the UI) has started: login and empty pages.
+(the UI) has started: login and the status page.
 
 Posts live as markdown files in Git and a GitHub Actions workflow publishes
 them, started by the clock Worker with a cron as backup. There is no database
@@ -295,7 +295,7 @@ Safeguards:
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | GitHub Secrets             | `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`, `MASTODON_TOKEN`, `FACEBOOK_PAGE_TOKEN`, `THREADS_TOKEN`, `BUFFER_API_KEY`, `WAKE_SECRET` |
 | Worker `tecpoyotl` (clock) | `WAKE_SECRET` (same value as in GitHub), `DISPATCH_TOKEN`                                                                           |
-| Worker `tecpoyotl-ui`      | `NUXT_OAUTH_GITHUB_CLIENT_ID`, `NUXT_OAUTH_GITHUB_CLIENT_SECRET`, `NUXT_APP_SECRET`                                                 |
+| Worker `tecpoyotl-ui`      | `NUXT_OAUTH_GITHUB_CLIENT_ID`, `NUXT_OAUTH_GITHUB_CLIENT_SECRET`, `NUXT_APP_SECRET`, `NUXT_WAKE_SECRET` (the clock's `WAKE_SECRET`) |
 | Local `.env` (optional)    | Only what you need, from `.env.example`                                                                                             |
 
 Non-secret values go in a committed config file: Mastodon instance URL,
@@ -423,7 +423,7 @@ Step 1:
 - [x] Plan committed
 - [x] Clean-up: Postgres stack, API routes, crypto, LinkedIn and X stub
       removed; adapters moved to `publisher/adapters/`; roll-up ported to
-      `publisher/rollup.ts`
+      `shared/rollup.ts`
 - [x] Typecheck fixed (it checked nothing before; now `vue-tsc -b`)
 - [x] Vite+ set up: `pnpm check`, `pnpm test`, `pnpm fmt`; Nuxt runs on the
       Vite+ core
@@ -500,7 +500,7 @@ Step 3:
 
 Clock Worker (Risks #3):
 
-- [x] `nextWake` in `publisher/due.ts` and `pnpm publisher:wake` (sends the
+- [x] `nextWake` in `shared/due.ts` and `pnpm publisher:wake` (sends the
       next moment to `wakeUrl` with `WAKE_SECRET`; `--state` reads the
       clock), with tests
 - [x] `worker/`: one Durable Object alarm that dispatches `publish.yml`;
@@ -525,7 +525,10 @@ UI (step 4):
       GitHub)
 - [x] GitHub App registered, UI deployed to
       `tecpoyotl-ui.mytypeofradio.workers.dev`, login checked there (Dec 6)
-- [ ] Calendar, composer and status view (with the clock's state)
+- [x] Status page: each post's channels, problems and the clock's state
+      (Dec 7; unstyled, not deployed yet: needs `NUXT_WAKE_SECRET` on the UI
+      Worker)
+- [ ] Calendar and composer
 - [ ] Image uploads to `media/`; video uploads to R2
 
 Waiting on the user:
@@ -571,7 +574,7 @@ Waiting on the user:
      The UI is a separate Worker too (step 4).
 
    The publisher reports with `pnpm publisher:wake` (`nextWake` in
-   `publisher/due.ts`), as the last step of `publish.yml` and from
+   `shared/due.ts`), as the last step of `publish.yml` and from
    `wake.yml` on pushes to `posts/` or `status/`. The R2 parts below wait
    for the UI. The option as discussed:
    - **One Cloudflare Worker for the clock, the UI and video (leading).** A

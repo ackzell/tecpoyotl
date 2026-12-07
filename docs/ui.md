@@ -2,8 +2,8 @@
 
 A Nuxt single-page app (`app/`) with a few server routes (`server/`), deployed
 by Nitro as its own Cloudflare Worker, `tecpoyotl-ui`, next to the clock
-(`worker/`). Live at <https://tecpoyotl-ui.mytypeofradio.workers.dev>. Pages
-are placeholders for now.
+(`worker/`). Live at <https://tecpoyotl-ui.mytypeofradio.workers.dev>. The
+status page works; the calendar, composer and post pages are placeholders.
 
 | Route          | What it's for                                |
 | -------------- | -------------------------------------------- |
@@ -13,11 +13,19 @@ are placeholders for now.
 | `/posts/<id>`  | One post                                     |
 | `/status`      | Publish status and the clock                 |
 | `/auth/github` | Server route: starts the login, and callback |
+| `/api/repo`    | Server route: post and status files, as text |
+| `/api/clock`   | Server route: the clock Worker's state       |
 
 Anyone with write access to the repo can log in (`canPush` in
 `server/utils/github.ts`). It's checked at login; a session lasts 7 days. The
 route middleware only moves visitors to `/login`: every server route that
 returns or changes data must call `requireUserSession`.
+
+Server routes read the repo as the logged-in user, with their GitHub token
+(`requireGitHubToken`). It's sealed in the session cookie, never reaches the
+page's code, and is refreshed when its 8 hours run out. The page parses the
+files itself with `shared/` (`buildStatusView`), because the Worker's free
+plan allows 10 ms of CPU per request.
 
 ## Run it locally
 
@@ -25,7 +33,9 @@ returns or changes data must call `requireUserSession`.
 2. Copy `.env.example` to `.env` if you don't have one, and fill in
    `NUXT_OAUTH_GITHUB_CLIENT_ID` and `NUXT_OAUTH_GITHUB_CLIENT_SECRET`. Ask
    the app's owner (`ackzell`) for them, through a password manager or
-   similar. Leave `NUXT_APP_SECRET` out: Nuxt generates one for dev.
+   similar. Leave `NUXT_APP_SECRET` out: Nuxt generates one for dev
+   (if you set it, it needs at least 32 characters). `WAKE_SECRET` is only
+   needed to see the clock on the status page.
 3. `pnpm dev`, then log in at <http://localhost:3000>. The port matters: the
    GitHub App only accepts that address.
 
@@ -64,12 +74,13 @@ Done on Dec 6, 2026. Only needed again to rebuild it from scratch.
    choice means the Contents permission is missing.)
 3. **Generate a client secret** in the app's settings, **Credentials** >
    **Client secrets**.
-4. **Deploy** (above), then set the Worker's secrets. The first two prompt
-   for the value:
+4. **Deploy** (above), then set the Worker's secrets. All but the last
+   prompt for the value; `NUXT_WAKE_SECRET` is the clock's `WAKE_SECRET`:
 
    ```sh
    pnpm exec wrangler secret put NUXT_OAUTH_GITHUB_CLIENT_ID -c .output/server/wrangler.json
    pnpm exec wrangler secret put NUXT_OAUTH_GITHUB_CLIENT_SECRET -c .output/server/wrangler.json
+   pnpm exec wrangler secret put NUXT_WAKE_SECRET -c .output/server/wrangler.json
    openssl rand -hex 32 | pnpm exec wrangler secret put NUXT_APP_SECRET -c .output/server/wrangler.json
    ```
 

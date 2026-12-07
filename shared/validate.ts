@@ -1,5 +1,5 @@
 import { CHANNEL_LIMITS, type Channel, type ChannelLimits } from './channels'
-import { mediaKind, type Post } from './post'
+import { mediaKind, parsePost, type ParseResult, type Post } from './post'
 
 /** Where `link` ends up on a channel, for this post. */
 export function linkPlacement(post: Post, channel: Channel): 'card' | 'text' | 'none' {
@@ -120,4 +120,17 @@ export function validatePost(post: Post, options: ValidateOptions = {}): string[
   }
 
   return errors
+}
+
+const POST_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+
+/** Everything a post file must pass to be published: filename, schema and `validatePost`. */
+export function checkPost(id: string, source: string, options: ValidateOptions = {}): ParseResult {
+  if (!POST_ID.test(id)) {
+    return { ok: false, errors: ['filename: use only letters, digits, ".", "_" and "-"'] }
+  }
+  const result = parsePost(id, source)
+  if (!result.ok) return result
+  const errors = validatePost(result.post, options)
+  return errors.length ? { ok: false, errors } : result
 }

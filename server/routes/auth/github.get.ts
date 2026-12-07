@@ -12,8 +12,10 @@ export default defineOAuthGitHubEventHandler({
     }
     if (!allowed) return sendRedirect(event, '/login?error=no-access')
 
-    // The token isn't kept: nothing calls GitHub for the user yet.
-    await replaceUserSession(event, { user: { login: user.login } })
+    await replaceUserSession(event, {
+      user: { login: user.login },
+      secure: { github: toGitHubTokens(tokens, Date.now()) },
+    })
     return sendRedirect(event, '/')
   },
   onError(event, error) {

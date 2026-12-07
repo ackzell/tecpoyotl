@@ -4,7 +4,7 @@ import type { Channel } from '../shared/channels'
 import type { Post } from '../shared/post'
 import { FinalError, type PlatformAdapter, type PostToPublish } from './adapters/types'
 import { PROCESSING_TIMEOUT_MS, run, safeError, type RunOptions } from './publish'
-import type { StatusFile } from './status'
+import type { StatusFile } from '../shared/status'
 
 const now = new Date('2026-12-12T16:00:00Z')
 const link = 'https://example-podcast.fm/42'

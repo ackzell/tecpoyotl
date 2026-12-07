@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { Post } from '../shared/post'
+import type { Post } from './post'
 import { channelsToPublish, findDue, findStuck, nextWake } from './due'
 import type { StatusFile } from './status'
 

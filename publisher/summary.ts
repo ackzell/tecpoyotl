@@ -1,4 +1,4 @@
-import type { StuckChannel } from './due'
+import type { StuckChannel } from '../shared/due'
 import type { RunReport } from './publish'
 import type { InvalidPost } from './repo'
 
