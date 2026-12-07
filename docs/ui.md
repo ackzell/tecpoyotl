@@ -3,7 +3,7 @@
 A Nuxt single-page app (`app/`) with a few server routes (`server/`), deployed
 by Nitro as its own Cloudflare Worker, `tecpoyotl-ui`, next to the clock
 (`worker/`). Live at <https://tecpoyotl-ui.mytypeofradio.workers.dev>. The
-status page works; the calendar, composer and post pages are placeholders.
+status page has a first version; the calendar, composer and post pages are placeholders.
 
 | Route          | What it's for                                |
 | -------------- | -------------------------------------------- |

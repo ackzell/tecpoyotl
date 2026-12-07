@@ -107,10 +107,12 @@ what each platform's API calls look like, without touching a real account.
 
 ## What's next
 
-**Step 4, the Nuxt UI**, is the open work: a calendar, a composer with live character and image counts (from `shared/`),
-and a status view. It reads and writes the same files through the GitHub
+**Step 4, the Nuxt UI**, is the open work. The login is done and the
+status page is started; still to come are the rest of it, a calendar and a
+composer with live character and image counts (from
+`shared/`). It reads and writes the same files through the GitHub
 API. See step 4 under **Build order** in the plan. The GitHub
-login works and is live; the pages are empty ([`ui.md`](ui.md)).
+login and the first version of the status page are live; the other pages are empty ([`ui.md`](ui.md)).
 
 Smaller open items are under **Progress** and **Risks and open questions**
 in the plan.

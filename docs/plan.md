@@ -2,7 +2,7 @@
 
 Started Dec 5, 2026. Steps 1–3 are built, and so is the clock Worker that
 starts publish runs on time (Risks #3; live since Dec 6). Step 4
-(the UI) has started: login and the status page.
+(the UI) has started: login and a first version of the status page.
 
 Posts live as markdown files in Git and a GitHub Actions workflow publishes
 them, started by the clock Worker with a cron as backup. There is no database
@@ -525,9 +525,12 @@ UI (step 4):
       GitHub)
 - [x] GitHub App registered, UI deployed to
       `tecpoyotl-ui.mytypeofradio.workers.dev`, login checked there (Dec 6)
-- [x] Status page: each post's channels, problems and the clock's state
-      (Dec 7; unstyled, not deployed yet: needs `NUXT_WAKE_SECRET` on the UI
-      Worker)
+- [ ] Status page. Started: a first, read-only version shows each post's
+      channels, problems and the clock's state (deployed Dec 7). The design
+      comes later. Still to do:
+  - [ ] A retry button for failed or stuck channels
+  - [ ] Updates by itself while something is publishing
+  - [ ] Warnings before the Threads token and the clock's GitHub token expire
 - [ ] Calendar and composer
 - [ ] Image uploads to `media/`; video uploads to R2
 

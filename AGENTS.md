@@ -15,7 +15,7 @@ Instagram.
 first; its **Progress** section says what's done. Step 1 (repo format,
 publisher, the four direct adapters, both workflows), step 2 (the Buffer
 adapter), step 3 (video from https URLs) and the clock Worker (Risks #3)
-are built; step 4, the UI, has its login and empty pages (`docs/ui.md`).
+are built; step 4, the UI, has its login and a first version of the status page (`docs/ui.md`).
 New people start at [`docs/onboarding.md`](docs/onboarding.md); keep it in
 step with the README and the plan when either changes.
 
