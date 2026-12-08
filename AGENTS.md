@@ -22,8 +22,9 @@ step with the README and the plan when either changes.
 ## Stack
 
 - Publisher: TypeScript under `publisher/`, run with Node (`tsx`) in GitHub Actions
-- UI: Nuxt 4 SPA (`ssr: false`), Nuxt UI (Tailwind CSS v4, Lucide icons via
-  `@iconify-json/lucide`), `nuxt-auth-utils`; its own Cloudflare Worker
+- UI: Nuxt 4 SPA (`ssr: false`), Nuxt UI (Tailwind CSS v4; icons from
+  `@iconify-json/lucide`, channel logos from `@iconify-json/simple-icons`; write
+  icon names in full so the build bundles them), `nuxt-auth-utils`; its own Cloudflare Worker
 - Zod for validation (`shared/`, shared by publisher and UI)
 - TypeScript strict; pnpm package manager (version in `packageManager`)
 - Node pinned in `.node-version` (Vite+ uses it locally; both workflows read it)

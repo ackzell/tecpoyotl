@@ -49,6 +49,9 @@ importers:
       '@iconify-json/lucide':
         specifier: ^1.2.165
         version: 1.2.165
+      '@iconify-json/simple-icons':
+        specifier: ^1.2.106
+        version: 1.2.106
       '@nuxt/devtools':
         specifier: ^4.3.0
         version: 4.3.0(db986be18501d5aaefa3ad6063662674)
@@ -891,6 +894,9 @@ packages:
 
   '@iconify-json/lucide@1.2.165':
     resolution: {integrity: sha512-S0nKm59gQlAkDFmda2PTUMWJG+QytmeEUULwhlGKTCxdm4Q8S9/bnNN9GF26GR253h/u5RUEWaYkR0WclW3AcA==}
+
+  '@iconify-json/simple-icons@1.2.106':
+    resolution: {integrity: sha512-vN9TaRtJC/tF+reZQplrgRjHn3M88End8R0+vX6Oe+eY9j+MkM+PZoLKOe/F3azT3F4mMeYZUCcMzIC66uSrSA==}
 
   '@iconify/collections@1.0.775':
     resolution: {integrity: sha512-DGYnEMsnvW4/rjp5MvBrOpDML0Y6YwcRGaa7jTbE0DbK1E5611Oftxe3t9XOb5K5JwZ1zhD8kWhKQ7PJ6Ua+ow==}
@@ -6328,6 +6334,10 @@ snapshots:
       vue: 3.5.47(typescript@5.9.3)
 
   '@iconify-json/lucide@1.2.165':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/simple-icons@1.2.106':
     dependencies:
       '@iconify/types': 2.0.0
 

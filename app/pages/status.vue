@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Channel } from '#shared/channels'
 import { buildStatusView } from '#shared/status-view'
 
 const { clear } = useUserSession()
@@ -26,6 +27,17 @@ const stateColors = {
   done: 'success',
   failed: 'error',
 } as const
+
+// Full names, so the build finds them and bundles the icons.
+const channelIcons: Record<Channel, string> = {
+  bluesky: 'i-simple-icons-bluesky',
+  mastodon: 'i-simple-icons-mastodon',
+  facebook: 'i-simple-icons-facebook',
+  threads: 'i-simple-icons-threads',
+  linkedin: 'i-simple-icons-linkedin',
+  x: 'i-simple-icons-x',
+  instagram: 'i-simple-icons-instagram',
+}
 
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -162,6 +174,7 @@ watch(
           <ul class="flex flex-col gap-3">
             <li v-for="channel in post.channels" :key="channel.channel">
               <div class="flex flex-wrap items-center gap-2">
+                <UIcon :name="channelIcons[channel.channel]" class="size-4 shrink-0" />
                 <strong>{{ channel.channel }}</strong>
                 <UBadge
                   :label="channel.state"
