@@ -22,7 +22,8 @@ step with the README and the plan when either changes.
 ## Stack
 
 - Publisher: TypeScript under `publisher/`, run with Node (`tsx`) in GitHub Actions
-- UI: Nuxt 4 SPA (`ssr: false`), UnoCSS, `nuxt-auth-utils`; its own Cloudflare Worker
+- UI: Nuxt 4 SPA (`ssr: false`), Nuxt UI (Tailwind CSS v4, Lucide icons via
+  `@iconify-json/lucide`), `nuxt-auth-utils`; its own Cloudflare Worker
 - Zod for validation (`shared/`, shared by publisher and UI)
 - TypeScript strict; pnpm package manager (version in `packageManager`)
 - Node pinned in `.node-version` (Vite+ uses it locally; both workflows read it)
@@ -102,8 +103,10 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
   `src/index.ts` (Durable Object, entry). `publisher/wake.ts` sends it
   `nextWake` (`due.ts`). Setup and secrets: `worker/README.md`. Its own
   `tsconfig.json` (workers types), referenced from the root.
-- `app/` — UI pages. `server/` — its server routes: `routes/auth/github.get.ts`
-  (login), `utils/github.ts` (`canPush`, who may log in). Route middleware only
+- `app/` — UI pages, built from Nuxt UI components (`U*`, wrapped in `<UApp>`
+  in `app.vue`); `assets/css/main.css` imports Tailwind and Nuxt UI.
+  `server/` — its server routes: `routes/auth/github.get.ts` (login),
+  `utils/github.ts` (`canPush`, who may log in). Route middleware only
   redirects; every server route with data must call `requireUserSession`.
   Import h3-style helpers from `nuxt/server`. Setup: `docs/ui.md`.
 - `.github/workflows/publish.yml` — dispatched by the clock, cron every 5

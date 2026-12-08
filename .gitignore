@@ -33,3 +33,8 @@ docs/tecpoyotl-collection/
 # Wrangler local state (worker:dev)
 .wrangler
 .dev.vars*
+
+# Personal agent logs (kept local)
+/mistakes.md
+/decisions.md
+/prompt-history.md

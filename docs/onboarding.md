@@ -82,7 +82,8 @@ with `pnpm install`; there's nothing to install globally.
 
 **The UI:** `pnpm dev` starts it at <http://localhost:3000>. The login page
 works right away. To get past it you need write access to the repo and the
-GitHub App's client ID and secret in `.env`: see
+GitHub App's client ID and secret in `.env`, plus a `NUXT_APP_SECRET` you
+generate yourself: see
 [Run it locally](ui.md#run-it-locally).
 
 **Deploying** needs access to the podcast's Cloudflare account. Ask for an

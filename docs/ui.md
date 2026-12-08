@@ -25,11 +25,13 @@ returns or changes data must call `requireUserSession`.
 2. Copy `.env.example` to `.env` if you don't have one, and fill in
    `NUXT_OAUTH_GITHUB_CLIENT_ID` and `NUXT_OAUTH_GITHUB_CLIENT_SECRET`. Ask
    the app's owner (`ackzell`) for them, through a password manager or
-   similar. Leave `NUXT_APP_SECRET` out: Nuxt generates one for dev.
+   similar. Set `NUXT_APP_SECRET` to your own value, the output of
+   `openssl rand -base64 32`; it never leaves your machine.
 3. `pnpm dev`, then log in at <http://localhost:3000>. The port matters: the
    GitHub App only accepts that address.
 
-Without the two values the login page loads, but logging in fails.
+Without the three values the login page loads, but logging in fails. An empty
+`NUXT_APP_SECRET=` line fails with "`appSecret` is not set".
 
 ## Deploy
 

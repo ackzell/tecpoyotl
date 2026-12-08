@@ -1,6 +1,8 @@
 allowBuilds:
   esbuild: true
   sharp: true
+  # Nuxt UI pulls it in; its script only matters for Vue 2.
+  vue-demi: false
   workerd: true
 # Vite+ : every package that imports `vite` (Nuxt included) gets the Vite+ core.
 overrides:

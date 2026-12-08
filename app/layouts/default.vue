@@ -1,27 +1,51 @@
 <script setup lang="ts">
+import type { NavigationMenuItem } from '@nuxt/ui'
+
 const { user, clear } = useUserSession()
 
-async function logout() {
+const navItems: NavigationMenuItem[] = [
+  { label: 'Calendar', to: '/', icon: 'i-lucide-calendar' },
+  { label: 'New post', to: '/posts/new', icon: 'i-lucide-square-pen' },
+  { label: 'Status', to: '/status', icon: 'i-lucide-activity' },
+]
+
+const logOut = async () => {
   await clear()
   await navigateTo('/login')
 }
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl p-4">
-    <header class="mb-6 flex flex-wrap items-center gap-4 border-b pb-4">
-      <nav class="flex gap-4">
-        <NuxtLink to="/" exact-active-class="underline">Calendar</NuxtLink>
-        <NuxtLink to="/posts/new" active-class="underline">New post</NuxtLink>
-        <NuxtLink to="/status" active-class="underline">Status</NuxtLink>
-      </nav>
-      <div v-if="user" class="ml-auto flex gap-4">
-        <span>{{ user.login }}</span>
-        <button type="button" class="cursor-pointer underline" @click="logout">Log out</button>
-      </div>
-    </header>
-    <main>
+  <UHeader title="tecpoyotl" to="/">
+    <UNavigationMenu :items="navItems" />
+
+    <template #right>
+      <UColorModeButton />
+      <UUser
+        v-if="user"
+        :name="user.login"
+        :avatar="{ src: `https://github.com/${user.login}.png`, alt: user.login }"
+        size="sm"
+        class="hidden sm:flex"
+      />
+      <UButton
+        v-if="user"
+        label="Log out"
+        icon="i-lucide-log-out"
+        color="neutral"
+        variant="ghost"
+        @click="logOut"
+      />
+    </template>
+
+    <template #body>
+      <UNavigationMenu :items="navItems" orientation="vertical" class="-mx-2.5" />
+    </template>
+  </UHeader>
+
+  <UMain>
+    <UContainer class="py-8">
       <slot />
-    </main>
-  </div>
+    </UContainer>
+  </UMain>
 </template>
