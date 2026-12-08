@@ -1,5 +1,5 @@
-import type { Channel } from '../shared/channels'
-import { isDraft, type Post } from '../shared/post'
+import type { Channel } from './channels'
+import { isDraft, type Post } from './post'
 import type { StatusFile } from './status'
 
 /** A failed channel is retried until it has failed this many times. */

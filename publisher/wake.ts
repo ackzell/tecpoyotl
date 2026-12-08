@@ -12,7 +12,7 @@
  */
 import { existsSync } from 'node:fs'
 
-import { nextWake, RECHECK_DELAY_MS } from './due'
+import { nextWake, RECHECK_DELAY_MS } from '../shared/due'
 import { loadConfig, loadPosts, loadStatuses } from './repo'
 
 function warn(message: string): void {

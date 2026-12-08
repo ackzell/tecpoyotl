@@ -1,17 +1,15 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { parsePost, type Post } from '../shared/post'
-import { validatePost } from '../shared/validate'
+import type { Post } from '../shared/post'
+import { parseStatusFile, type StatusFile } from '../shared/status'
+import { checkPost } from '../shared/validate'
 import { parseConfig, type Config } from './config'
-import { statusFileSchema, type StatusFile } from './status'
 
 export interface InvalidPost {
   id: string
   errors: string[]
 }
-
-const POST_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 /** Read and validate every `posts/*.md`. */
 export function loadPosts(root: string): { posts: Post[]; invalid: InvalidPost[] } {
@@ -24,18 +22,11 @@ export function loadPosts(root: string): { posts: Post[]; invalid: InvalidPost[]
     .filter((f) => f.endsWith('.md'))
     .sort()) {
     const id = file.slice(0, -3)
-    if (!POST_ID.test(id)) {
-      invalid.push({ id, errors: ['filename: use only letters, digits, ".", "_" and "-"'] })
-      continue
-    }
-    const result = parsePost(id, readFileSync(join(dir, file), 'utf8'))
-    if (!result.ok) {
-      invalid.push({ id, errors: result.errors })
-      continue
-    }
-    const errors = validatePost(result.post, { fileExists: (p) => existsSync(join(root, p)) })
-    if (errors.length) invalid.push({ id, errors })
-    else posts.push(result.post)
+    const result = checkPost(id, readFileSync(join(dir, file), 'utf8'), {
+      fileExists: (p) => existsSync(join(root, p)),
+    })
+    if (result.ok) posts.push(result.post)
+    else invalid.push({ id, errors: result.errors })
   }
   return { posts, invalid }
 }
@@ -60,21 +51,12 @@ export function readStatuses(root: string): {
     .filter((f) => f.endsWith('.json'))
     .sort()) {
     const file = `status/${name}`
-    let data: unknown
-    try {
-      data = JSON.parse(readFileSync(join(dir, name), 'utf8'))
-    } catch {
-      errors.push({ file, message: 'not valid JSON' })
+    const result = parseStatusFile(readFileSync(join(dir, name), 'utf8'))
+    if (!result.ok) {
+      errors.push({ file, message: result.error })
       continue
     }
-    const result = statusFileSchema.safeParse(data)
-    if (!result.success) {
-      const issue = result.error.issues[0]
-      const where = issue?.path.length ? `${issue.path.join('.')}: ` : ''
-      errors.push({ file, message: `invalid: ${where}${issue?.message}` })
-      continue
-    }
-    statuses.set(name.slice(0, -5), result.data)
+    statuses.set(name.slice(0, -5), result.status)
   }
   return { statuses, errors }
 }

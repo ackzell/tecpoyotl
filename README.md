@@ -13,7 +13,7 @@ small Cloudflare Worker ([`worker/`](worker/README.md)), with a cron as backup.
 
 **Status:** steps 1–3 of [`docs/plan.md`](docs/plan.md) are built: all
 seven channels publish text, images and video from `posts/`. The web UI
-(step 4) has started: login and empty pages ([`docs/ui.md`](docs/ui.md)).
+(step 4) has started: login and a first version of the status page ([`docs/ui.md`](docs/ui.md)).
 
 **New here?** Start with [`docs/onboarding.md`](docs/onboarding.md): what to
 read, in which order, and how to try things safely.

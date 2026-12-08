@@ -8,8 +8,8 @@ import {
   type Processing,
   type PublishContext,
 } from './adapters/types'
-import { findDue, MAX_ATTEMPTS } from './due'
-import type { ChannelStatus, StatusFile } from './status'
+import { findDue, MAX_ATTEMPTS } from '../shared/due'
+import type { ChannelStatus, StatusFile } from '../shared/status'
 
 /** Env vars holding secrets; their values are scrubbed from stored errors. */
 export const SECRET_ENV_NAMES = [

@@ -97,7 +97,7 @@ don't need it to work on the code.
 | The post format and its rules | `shared/post.ts`, `shared/validate.ts`            |
 | Per-channel limits            | `shared/channels.ts`                              |
 | One publisher run             | `publisher/index.ts`, then `publisher/publish.ts` |
-| Which posts are due, retries  | `publisher/due.ts`                                |
+| Which posts are due, retries  | `shared/due.ts`                                   |
 | How a platform is called      | `publisher/adapters/<channel>.ts` and its test    |
 | The workflows                 | `.github/workflows/` (publish, validate, wake)    |
 | The UI and its login          | `docs/ui.md`, then `app/pages/`, `server/`        |
@@ -108,10 +108,12 @@ what each platform's API calls look like, without touching a real account.
 
 ## What's next
 
-**Step 4, the Nuxt UI**, is the open work: a calendar, a composer with live character and image counts (from `shared/`),
-and a status view. It reads and writes the same files through the GitHub
+**Step 4, the Nuxt UI**, is the open work. The login is done and the
+status page is started; still to come are the rest of it, a calendar and a
+composer with live character and image counts (from
+`shared/`). It reads and writes the same files through the GitHub
 API. See step 4 under **Build order** in the plan. The GitHub
-login works and is live; the pages are empty ([`ui.md`](ui.md)).
+login and the first version of the status page are live; the other pages are empty ([`ui.md`](ui.md)).
 
 Smaller open items are under **Progress** and **Risks and open questions**
 in the plan.

@@ -6,7 +6,7 @@ import { appendFileSync, existsSync } from 'node:fs'
 
 import { adapters } from './adapters/registry'
 import { threadsTokenDaysLeft } from './config'
-import { findStuck } from './due'
+import { findStuck } from '../shared/due'
 import { commitAndPush } from './git'
 import { run } from './publish'
 import {
