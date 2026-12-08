@@ -370,7 +370,8 @@ Explorer), exchanged for a Page token.
      image count (using `shared/` limits), and a status view.
    - Reads and writes files through the GitHub API. Image uploads are commits
      to `media/`; video uploads go to the step 3 storage.
-   - Styled with UnoCSS through its Nuxt module (`@unocss/nuxt`).
+   - Styled with Nuxt UI (`@nuxt/ui`, on Tailwind CSS v4). It replaced
+     UnoCSS on Dec 8.
    - Hosted free. Leaning towards Cloudflare, where the clock Worker already
      runs (see [Risks #3](#risks-and-open-questions)), with R2 for video
      uploads. Decided (Dec 6): Nuxt deploys as its own Worker through Nitro,
@@ -525,6 +526,8 @@ UI (step 4):
       GitHub)
 - [x] GitHub App registered, UI deployed to
       `tecpoyotl-ui.mytypeofradio.workers.dev`, login checked there (Dec 6)
+- [x] Nuxt UI in place of UnoCSS: header, login card, placeholder pages, and
+      the status page moved over (Dec 8)
 - [ ] Status page. Started: a first, read-only version shows each post's
       channels, problems and the clock's state (deployed Dec 7). The design
       comes later. Still to do:

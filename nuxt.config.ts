@@ -1,10 +1,12 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
-  modules: ['@unocss/nuxt', 'nuxt-auth-utils'],
+  modules: ['@nuxt/ui', 'nuxt-auth-utils'],
   // A single-page app: the Worker's free plan (10 ms CPU) leaves no room for SSR.
   ssr: false,
-  css: ['@unocss/reset/tailwind.css'],
+  css: ['~/assets/css/main.css'],
+  // Ships the icons our pages name; the Worker would fetch them from a CDN.
+  icon: { clientBundle: { scan: true } },
   app: { head: { title: 'tecpoyotl', htmlAttrs: { lang: 'en' } } },
   runtimeConfig: {
     // Secrets come from NUXT_APP_SECRET and NUXT_OAUTH_GITHUB_*, never from here.

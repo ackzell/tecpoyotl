@@ -33,13 +33,15 @@ plan allows 10 ms of CPU per request.
 2. Copy `.env.example` to `.env` if you don't have one, and fill in
    `NUXT_OAUTH_GITHUB_CLIENT_ID` and `NUXT_OAUTH_GITHUB_CLIENT_SECRET`. Ask
    the app's owner (`ackzell`) for them, through a password manager or
-   similar. Leave `NUXT_APP_SECRET` out: Nuxt generates one for dev
-   (if you set it, it needs at least 32 characters). `WAKE_SECRET` is only
-   needed to see the clock on the status page.
+   similar. Set `NUXT_APP_SECRET` to your own value, the output of
+   `openssl rand -base64 32` (at least 32 characters); it never leaves your
+   machine. `WAKE_SECRET` is only needed to see the clock on the status page.
 3. `pnpm dev`, then log in at <http://localhost:3000>. The port matters: the
    GitHub App only accepts that address.
 
-Without the two values the login page loads, but logging in fails.
+Without the client ID and secret the login page loads, but logging in fails.
+An empty `NUXT_APP_SECRET=` line also breaks it ("`appSecret` is not set"): set
+a value or delete the line.
 
 ## Deploy
 
