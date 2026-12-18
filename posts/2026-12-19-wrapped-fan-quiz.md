@@ -1,6 +1,5 @@
 ---
-publishAt: 2026-12-19T09:00:00-06:00
-draft: true
+publishAt: 2026-12-20T18:00:00-06:00
 channels: [bluesky, mastodon, facebook, threads, linkedin, x, instagram]
 media:
   - src: media/2026-12-19-wrapped-fan-quiz/wrapped-fan-quiz.jpg

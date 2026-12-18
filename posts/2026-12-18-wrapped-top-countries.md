@@ -1,6 +1,5 @@
 ---
-publishAt: 2026-12-18T09:00:00-06:00
-draft: true
+publishAt: 2026-12-19T18:00:00-06:00
 channels: [bluesky, mastodon, facebook, threads, linkedin, x, instagram]
 media:
   - src: media/2026-12-18-wrapped-top-countries/wrapped-top-countries.jpg
