@@ -529,7 +529,8 @@ UI (step 4):
 - [x] Nuxt UI in place of UnoCSS: header, login card, placeholder pages, and
       the status page moved over (Dec 8)
 - [ ] Status page. Started: a first, read-only version shows each post's
-      channels, problems and the clock's state (deployed Dec 7). The design
+      text, media and channels, problems and the clock's state (deployed Dec 7;
+      text and media added Dec 18). The design
       comes later. Still to do:
   - [ ] A retry button for failed or stuck channels
   - [ ] Updates by itself while something is publishing

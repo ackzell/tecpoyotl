@@ -1,12 +1,16 @@
 import type { Channel } from './channels'
 import { channelsToPublish } from './due'
-import { isDraft } from './post'
+import { mediaUrlResolver } from './media-url'
+import { isDraft, mediaKind, type MediaKind, type Post } from './post'
 import { rollUp, type ChannelState, type PostState } from './rollup'
 import { channelState, parseStatusFile, type StatusFile } from './status'
 import { checkPost } from './validate'
 
 /** What the UI's server reads from the repo: files as text, parsed in the page. */
 export interface RepoFiles {
+  /** `owner/name` and branch the files come from, for media URLs. */
+  repo: string
+  branch: string
   posts: { id: string; text: string }[]
   statuses: { id: string; text: string }[]
   /** Every file path under `media/`. */
@@ -27,12 +31,23 @@ export interface ChannelView {
   stuck: boolean
 }
 
+/** What the post says, as written in its file. */
+export interface PostContent {
+  /** The text of every channel without its own; unset when no channel uses it. */
+  body?: string
+  /** Channels with their own text. */
+  overrides: { channel: Channel; text: string }[]
+  link?: string
+  media: { url: string; alt: string; kind: MediaKind }[]
+}
+
 export interface PostView {
   id: string
   publishAt?: string
   state: PostState | 'draft'
   /** Past its `publishAt` and not started. */
   overdue: boolean
+  content: PostContent
   channels: ChannelView[]
 }
 
@@ -46,9 +61,27 @@ export interface StatusView {
 /** A publish run is killed after 15 minutes (`timeout-minutes` in publish.yml). */
 export const STUCK_AFTER_MS = 15 * 60 * 1000
 
+function postContent(post: Post, mediaUrl: (src: string) => string): PostContent {
+  const usesBody = post.channels.some((channel) => post.text[channel] === undefined)
+  return {
+    body: (usesBody && post.body) || undefined,
+    overrides: post.channels.flatMap((channel) => {
+      const text = post.text[channel]
+      return text === undefined ? [] : [{ channel, text }]
+    }),
+    link: post.link,
+    media: post.media.map((item) => ({
+      url: mediaUrl(item.src),
+      alt: item.alt,
+      kind: mediaKind(item),
+    })),
+  }
+}
+
 export function buildStatusView(files: RepoFiles, now: Date): StatusView {
   const problems: StatusView['problems'] = []
   const media = new Set(files.media)
+  const mediaUrl = mediaUrlResolver(files.repo, files.branch)
 
   // null: a broken file, so the post's real state is unknown.
   const statuses = new Map<string, StatusFile | null>()
@@ -80,6 +113,7 @@ export function buildStatusView(files: RepoFiles, now: Date): StatusView {
       publishAt: post.publishAt,
       state: draft && state === 'scheduled' ? 'draft' : state,
       overdue: !draft && state === 'scheduled' && Date.parse(post.publishAt!) < now.getTime(),
+      content: postContent(post, mediaUrl),
       channels: post.channels.map((channel) => {
         const entry = status[channel]
         return {

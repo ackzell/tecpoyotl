@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import { parseConfig, threadsTokenDaysLeft } from './config'
-import { mediaUrlResolver } from './repo'
+import { mediaUrlResolver } from '../shared/media-url'
 
 describe('parseConfig', () => {
   it('defaults the branch to main', () => {

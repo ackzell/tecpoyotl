@@ -68,8 +68,8 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
 - `publisher/index.ts` — CLI entry. `publish.ts` — the run: claim (write
   `publishing`, commit, push), call adapters, commit results; I/O is injected
   so it's tested with fake adapters. `config.ts`
-  (`tecpoyotl.config.json`, strict: non-secret IDs only), `repo.ts` (file I/O,
-  media URLs), `git.ts` (commit, `pull --rebase`, push with retries),
+  (`tecpoyotl.config.json`, strict: non-secret IDs only), `repo.ts` (file I/O),
+  `git.ts` (commit, `pull --rebase`, push with retries),
   `summary.ts` (run summary markdown). `validate.ts` — the `pnpm validate`
   CLI; its checks and output (annotations, summary) are in `check-repo.ts`.
 - `publisher/adapters/` — one adapter per channel implementing
@@ -94,7 +94,8 @@ if Nuxt code changed). Run `pnpm fmt` before committing.
   the channel list and per-channel limits. `due.ts`: due-post selection,
   retries (`MAX_ATTEMPTS`), stuck `publishing` entries, `nextWake`.
   `status.ts`: the status file schema. `status-view.ts`: what the UI's status
-  page shows, built from the files `/api/repo` returns. `validate.ts`: each channel's
+  page shows, built from the files `/api/repo` returns. `media-url.ts`: public
+  URLs for repo media. `validate.ts`: each channel's
   final text (link handling), length counting and the checks beyond the schema.
 - `posts/` (people write; every `*.md` there is parsed as a post, so no
   README in it), `status/` (only the bot writes), `media/` (images, one folder

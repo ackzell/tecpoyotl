@@ -171,41 +171,87 @@ watch(
             </div>
           </template>
 
-          <ul class="flex flex-col gap-3">
-            <li v-for="channel in post.channels" :key="channel.channel">
-              <div class="flex flex-wrap items-center gap-2">
-                <UIcon :name="channelIcons[channel.channel]" class="size-4 shrink-0" />
-                <strong>{{ channel.channel }}</strong>
-                <UBadge
-                  :label="channel.state"
-                  :color="stateColors[channel.state]"
-                  variant="subtle"
-                  size="sm"
-                />
-                <time v-if="channel.at" :datetime="channel.at" class="text-sm text-muted">
-                  {{ formatTime(channel.at) }}
-                </time>
-                <ULink
-                  v-if="channel.url"
-                  :to="channel.url"
-                  target="_blank"
-                  rel="noopener"
-                  class="text-sm underline"
-                >
-                  View post
-                </ULink>
+          <div class="grid gap-6 lg:grid-cols-2">
+            <ul class="flex flex-col gap-3">
+              <li v-for="channel in post.channels" :key="channel.channel">
+                <div class="flex flex-wrap items-center gap-2">
+                  <UIcon :name="channelIcons[channel.channel]" class="size-4 shrink-0" />
+                  <strong>{{ channel.channel }}</strong>
+                  <UBadge
+                    :label="channel.state"
+                    :color="stateColors[channel.state]"
+                    variant="subtle"
+                    size="sm"
+                  />
+                  <time v-if="channel.at" :datetime="channel.at" class="text-sm text-muted">
+                    {{ formatTime(channel.at) }}
+                  </time>
+                  <ULink
+                    v-if="channel.url"
+                    :to="channel.url"
+                    target="_blank"
+                    rel="noopener"
+                    class="text-sm underline"
+                  >
+                    View post
+                  </ULink>
+                </div>
+                <p v-if="channel.state === 'failed'" class="text-sm text-error wrap-anywhere">
+                  {{ channel.error }}
+                  ({{ channel.attempts ?? 1 }} failed,
+                  {{ channel.willRetry ? 'will retry' : 'won’t retry' }})
+                </p>
+                <p v-if="channel.stuck" class="text-sm text-warning wrap-anywhere">
+                  Stuck: the run stopped halfway. Check {{ channel.channel }} for the post; if it
+                  isn’t there, delete this entry from status/{{ post.id }}.json to retry.
+                </p>
+              </li>
+            </ul>
+
+            <div
+              class="flex min-w-0 flex-col gap-4 border-t border-default pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
+            >
+              <p v-if="post.content.body" class="whitespace-pre-wrap wrap-anywhere">
+                {{ post.content.body }}
+              </p>
+              <div v-for="{ channel, text } in post.content.overrides" :key="channel">
+                <p class="flex items-center gap-2 text-sm text-muted">
+                  <UIcon :name="channelIcons[channel]" class="size-4 shrink-0" />
+                  Only on {{ channel }}
+                </p>
+                <p class="whitespace-pre-wrap wrap-anywhere">{{ text }}</p>
               </div>
-              <p v-if="channel.state === 'failed'" class="text-sm text-error wrap-anywhere">
-                {{ channel.error }}
-                ({{ channel.attempts ?? 1 }} failed,
-                {{ channel.willRetry ? 'will retry' : 'won’t retry' }})
-              </p>
-              <p v-if="channel.stuck" class="text-sm text-warning wrap-anywhere">
-                Stuck: the run stopped halfway. Check {{ channel.channel }} for the post; if it
-                isn’t there, delete this entry from status/{{ post.id }}.json to retry.
-              </p>
-            </li>
-          </ul>
+              <ULink
+                v-if="post.content.link"
+                :to="post.content.link"
+                target="_blank"
+                rel="noopener"
+                class="text-sm underline wrap-anywhere"
+              >
+                {{ post.content.link }}
+              </ULink>
+              <div v-if="post.content.media.length" class="flex flex-wrap gap-2">
+                <template v-for="item in post.content.media" :key="item.url">
+                  <video
+                    v-if="item.kind === 'video'"
+                    :src="item.url"
+                    :aria-label="item.alt"
+                    controls
+                    preload="metadata"
+                    class="max-h-64 max-w-full rounded-md"
+                  />
+                  <a v-else :href="item.url" target="_blank" rel="noopener">
+                    <img
+                      :src="item.url"
+                      :alt="item.alt"
+                      loading="lazy"
+                      class="max-h-64 max-w-full rounded-md"
+                    />
+                  </a>
+                </template>
+              </div>
+            </div>
+          </div>
         </UCard>
       </section>
     </template>

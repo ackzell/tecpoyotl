@@ -128,6 +128,8 @@ export async function readRepoFiles(
         text: entry.object?.text ?? '',
       }))
   return {
+    repo: GITHUB_REPO,
+    branch,
     posts: files(repository.posts, '.md'),
     statuses: files(repository.status, '.json'),
     media: tree.tree

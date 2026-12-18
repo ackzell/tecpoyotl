@@ -9,14 +9,8 @@ import { threadsTokenDaysLeft } from './config'
 import { findStuck } from '../shared/due'
 import { commitAndPush } from './git'
 import { run } from './publish'
-import {
-  loadConfig,
-  loadPosts,
-  loadStatuses,
-  mediaUrlResolver,
-  statusPath,
-  writeStatus,
-} from './repo'
+import { loadConfig, loadPosts, loadStatuses, statusPath, writeStatus } from './repo'
+import { mediaUrlResolver } from '../shared/media-url'
 import { formatSummary } from './summary'
 
 async function main(): Promise<number> {

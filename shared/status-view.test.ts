@@ -9,7 +9,10 @@ const post = (id: string, frontmatter: string) => ({
   text: `---\nchannels: [bluesky, mastodon]\n${frontmatter}\n---\n\nhello\n`,
 })
 const view = (files: Partial<RepoFiles>) =>
-  buildStatusView({ posts: [], statuses: [], media: [], ...files }, now)
+  buildStatusView(
+    { repo: 'owner/repo', branch: 'main', posts: [], statuses: [], media: [], ...files },
+    now,
+  )
 const past = 'publishAt: 2026-12-12T15:00:00Z'
 
 describe('buildStatusView', () => {
@@ -28,6 +31,35 @@ describe('buildStatusView', () => {
       ['late', 'scheduled', true],
       ['held', 'draft', false],
     ])
+  })
+
+  it('shows what the post says, with media as URLs', () => {
+    const own = 'text:\n  mastodon: hi masto'
+    const { posts } = view({
+      posts: [
+        post(
+          'a',
+          `${own}\nlink: https://example.com/\nmedia:\n  - { src: media/a/y.jpg, alt: y }\n  - { src: https://example.com/z.png, alt: z }`,
+        ),
+        post('b', `${own}\n  bluesky: hi sky`),
+      ],
+      media: ['media/a/y.jpg'],
+    })
+    expect(posts[0]!.content).toEqual({
+      body: 'hello',
+      overrides: [{ channel: 'mastodon', text: 'hi masto' }],
+      link: 'https://example.com/',
+      media: [
+        {
+          url: 'https://raw.githubusercontent.com/owner/repo/main/media/a/y.jpg',
+          alt: 'y',
+          kind: 'image',
+        },
+        { url: 'https://example.com/z.png', alt: 'z', kind: 'image' },
+      ],
+    })
+    // Every channel has its own text: nobody posts the body.
+    expect(posts[1]!.content.body).toBeUndefined()
   })
 
   it('tells failures that will be retried from final ones', () => {
