@@ -10,6 +10,10 @@ text:
     Still celebrating how well this website build came together (Part 3)
 
     There was a bit of sound design involved. The most important interactions have special sounds, generated in-browser and unique to this website. Headphones are encouraged when visiting! 🎧
+  x: |-
+    TFW you can't get over how good your website turned out lol (Part 3)
+
+    There was a bit of sound design involved. The most important interactions have special sounds, generated in-browser and unique to this website. Headphones encouraged when visiting!🎧
 ---
 
 TFW you can't get over how good your website turned out lol (Part 3)
