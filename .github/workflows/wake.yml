@@ -1,0 +1,36 @@
+# Tells the clock Worker (worker/) when the publisher should next run, each
+# time posts or status files change on main. Runs after each publish run too
+# (the last step of publish.yml). The bot's own status commits don't start
+# workflows, so this only runs for people's pushes.
+name: Wake
+
+on:
+  push:
+    branches: [main]
+    paths: ['posts/**', 'status/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push has newer files; the older run's answer no longer matters.
+concurrency:
+  group: wake
+  cancel-in-progress: true
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Wake
+        env:
+          WAKE_SECRET: ${{ secrets.WAKE_SECRET }}
+        run: pnpm publisher:wake
