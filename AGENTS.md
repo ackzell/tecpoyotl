@@ -4,7 +4,7 @@ Guidance for AI coding agents working in this repo. Read this before making chan
 
 ## Project
 
-`tecpoyotl-personal` — a social post scheduler for one person's own accounts
+`tecpoyotl` (`ackzell/tecpoyotl`) — a social post scheduler for one person's own accounts
 (Bluesky direct; personal LinkedIn and X through Buffer). A standalone copy
 of `mytypeofradio/tecpoyotl-mtr`, the podcast's scheduler; the repos aren't
 linked (README: "Taking changes from the podcast's copy").

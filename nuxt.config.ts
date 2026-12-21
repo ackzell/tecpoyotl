@@ -29,7 +29,7 @@ export default defineNuxtConfig({
       deployConfig: true,
       nodeCompat: true,
       wrangler: {
-        name: 'tecpoyotl-personal-ui',
+        name: 'tecpoyotl-ui',
         // The personal Cloudflare account (not the podcast's). Not a secret.
         account_id: '64f4dd90f51abe41b8d01e00cb25f455',
         workers_dev: true,
