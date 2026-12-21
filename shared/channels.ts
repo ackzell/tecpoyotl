@@ -35,6 +35,8 @@ export interface ChannelLimits {
   urlLength?: number
   /** Count each emoji as its UTF-8 byte length (Threads does). */
   emojiAsBytes?: boolean
+  /** Count each emoji as this many characters (X counts 2). */
+  emojiLength?: number
   /** Count each line break as this many characters (Instagram counts 2). */
   newlineLength?: number
   /** Max distinct links in the final text. */
@@ -127,6 +129,7 @@ export const CHANNEL_LIMITS: Record<Channel, ChannelLimits> = {
   x: {
     maxLength: 280,
     urlLength: 23,
+    emojiLength: 2,
     maxImages: 4,
     video: { maxBytes: BUFFER_MAX_VIDEO_BYTES, maxSeconds: 1200 },
     requiresMedia: false,

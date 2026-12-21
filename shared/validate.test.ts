@@ -78,6 +78,12 @@ describe('textLength', () => {
     expect(textLength('Hola 🎙️', {})).toBe(6)
   })
 
+  it('counts each emoji as emojiLength where set (X)', () => {
+    expect(textLength('Visit! 🎧', { emojiLength: 2 })).toBe(7 + 2)
+    expect(textLength('¡Año! 🇲🇽 🎙️', { emojiLength: 2 })).toBe(6 + 2 + 1 + 2)
+    expect(textLength('Visit! 🎧', {})).toBe(8)
+  })
+
   it('counts line breaks as newlineLength', () => {
     expect(textLength('a\nb\r\nc', { newlineLength: 2 })).toBe(7)
     expect(textLength('a\nb', {})).toBe(3)
