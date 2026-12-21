@@ -63,7 +63,7 @@ describe('readRepoFiles', () => {
     const fetcher: typeof fetch = async (_url, init) =>
       Response.json(init?.method === 'POST' ? content : tree)
     expect(await readRepoFiles('t', 'main', fetcher)).toEqual({
-      repo: 'ackzell/tecpoyotl-personal',
+      repo: 'ackzell/tecpoyotl',
       branch: 'main',
       posts: [{ id: 'a', text: 'post' }],
       statuses: [{ id: 'a', text: '{}' }],

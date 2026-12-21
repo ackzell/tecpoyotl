@@ -1,6 +1,6 @@
 import type { RepoFiles } from '../../shared/status-view'
 
-export const GITHUB_REPO = 'ackzell/tecpoyotl-personal'
+export const GITHUB_REPO = 'ackzell/tecpoyotl'
 
 /**
  * Whether the token's user can push to the repo. The GitHub App is public, so
