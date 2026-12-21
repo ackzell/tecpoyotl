@@ -1,14 +1,18 @@
 {
   "bluesky": {
-    "state": "publishing",
-    "at": "2026-12-21T23:04:41.283Z"
+    "state": "success",
+    "at": "2026-12-21T23:05:42.817Z",
+    "url": "https://bsky.app/profile/ackzell.dev/post/3n57nmtx5zf2j"
   },
   "linkedin": {
-    "state": "publishing",
-    "at": "2026-12-21T23:04:41.283Z"
+    "state": "success",
+    "at": "2026-12-21T23:06:15.592Z",
+    "url": "https://www.linkedin.com/feed/update/urn:li:ugcPost:7540915549095145472"
   },
   "x": {
-    "state": "publishing",
-    "at": "2026-12-21T23:04:41.283Z"
+    "state": "failed",
+    "at": "2026-12-21T23:06:16.971Z",
+    "error": "Buffer InvalidInputError: Invalid post: Twitter / X posts cannot exceed 280 characters.",
+    "attempts": 3
   }
 }
