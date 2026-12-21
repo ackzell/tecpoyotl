@@ -7,15 +7,15 @@ media:
     alt: Screen recording of the website, clicking and hovering around to play a couple of its interaction sounds
 text:
   linkedin: |-
-    Still celebrating how well this website build came together (Part 3)
+    Still celebrating how well this website build came together (Part 4)
 
     There was a bit of sound design involved. The most important interactions have special sounds, generated in-browser and unique to this website. Headphones are encouraged when visiting! 🎧
   x: |-
-    TFW you can't get over how good your website turned out lol (Part 3)
+    TFW you can't get over how good your website turned out lol (Part 4)
 
     There was a bit of sound design involved. The most important interactions have special sounds, generated in-browser and unique to this website. Headphones encouraged when visiting!🎧
 ---
 
-TFW you can't get over how good your website turned out lol (Part 3)
+TFW you can't get over how good your website turned out lol (Part 4)
 
 There was a bit of sound design involved. The most important interactions have special sounds, generated in-browser and unique to this website. Headphones are encouraged when visiting!🎧
