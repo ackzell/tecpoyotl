@@ -12,7 +12,7 @@ text:
 
     Claude Code wrote the code; we directed it, round after round of feedback on every chart, colour and motion.
 
-    No product, no launch. Just something we made with our family, for our family ❤️
+    This is not something we want to sell, we aren't killing any service nor launching our new startup (yet? haha). It's just that music is a big part of our lives and we decided to make something with our family, for our family ❤️
 
     (Names and songs in the video are shuffled for privacy.)
 
