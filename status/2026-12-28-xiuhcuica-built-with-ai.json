@@ -1,14 +1,17 @@
 {
   "bluesky": {
-    "state": "publishing",
-    "at": "2026-12-28T19:45:33.302Z"
+    "state": "success",
+    "at": "2026-12-28T19:46:16.216Z",
+    "url": "https://bsky.app/profile/ackzell.dev/post/3n5qvqnlntf2l"
   },
   "linkedin": {
-    "state": "publishing",
-    "at": "2026-12-28T19:45:33.302Z"
+    "state": "success",
+    "at": "2026-12-28T19:46:43.108Z",
+    "url": "https://www.linkedin.com/feed/update/urn:li:ugcPost:7543402058415116288"
   },
   "x": {
-    "state": "publishing",
-    "at": "2026-12-28T19:45:33.302Z"
+    "state": "success",
+    "at": "2026-12-28T19:46:52.331Z",
+    "url": "https://twitter.com/_ackzell/status/2137636416473403817"
   }
 }
